@@ -1,30 +1,36 @@
 import { createBrowserRouter } from "react-router";
-import { RouterProvider } from "react-router/dom";
-import Rootlayout from "../layouts/Rootlayout";
+import RootLayout from "../layouts/RootLayout";
 import Home from "../pages/Home/Home";
 import About from "../pages/About/About";
 import TrackingBus from "../pages/TrackingBus/TrackingBus";
+import Login from "../pages/Home/Login/Login";
+import Signin from "../pages/Home/Signin/Signin";
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    Component: Rootlayout,
-    children:[
+    Component: RootLayout,
+    children: [
       {
-        index:true,
-        Component:Home
+        index: true,
+        Component: Home,
       },
       {
         path: "tracking",
-        Component:TrackingBus
-
-      
-
+        Component: TrackingBus,
       },
       {
-        path:"about",
-        Component:About
-      }
-    ]
+        path: "about",
+        Component: About,
+      },
+      {
+        path: "login",
+        Component: Login,
+      },
+      {
+        path: "signin",
+        Component: Signin,
+      },
+    ],
   },
 ]);
