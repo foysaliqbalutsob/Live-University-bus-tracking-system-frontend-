@@ -4,7 +4,7 @@ import logo from "../../assets/hstulogo.png";
 const Logo = () => {
     return (
         <div>
-            <img src={logo} alt="" />
+            <img src={logo} alt="" className='h-15 w-15' />
         </div>
     );
 };
