@@ -4,7 +4,8 @@ import Home from "../pages/Home/Home";
 import About from "../pages/About/About";
 import TrackingBus from "../pages/TrackingBus/TrackingBus";
 import Login from "../pages/Home/Login/Login";
-import Signin from "../pages/Home/Signin/Signin";
+
+import SignUp from "../pages/Home/Signin/SignUp";
 
 export const router = createBrowserRouter([
   {
@@ -28,8 +29,8 @@ export const router = createBrowserRouter([
         Component: Login,
       },
       {
-        path: "signin",
-        Component: Signin,
+        path: "signup",
+        Component: SignUp,
       },
     ],
   },
