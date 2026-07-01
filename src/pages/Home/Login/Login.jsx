@@ -1,240 +1,404 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router"; // 🌟 useNavigate ইম্পোর্ট করা হয়েছে
+import { useForm } from "react-hook-form"; // 🌟 React Hook Form ইম্পোর্ট করা হয়েছে
+import { MdOutlineVisibility, MdOutlineVisibilityOff } from "react-icons/md";
+import { FaSignInAlt } from "react-icons/fa";
+import Swal from "sweetalert2"; // 🌟 SweetAlert2 ইম্পোর্ট করা হয়েছে
+import useAuth from "../../../Hooks/useAuth";
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  const navigate = useNavigate(); // 🌟 রিডাইরেক্ট করার জন্য নেভিগেট হুক
+  const { signInUser, forgetPassword, googleSignIn, facebookSignIn } = useAuth(); // 🌟 useAuth থেকে মেথডসমূহ
+
+  // 🌟 React Hook Form ইন্টিগ্রেশন (SignUp এর মতো হুবহু)
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    formState: { errors },
+  } = useForm({
+    defaultValues: {
+      email: "",
+      password: "",
+      rememberMe: false,
+    },
+  });
+
+  // 🌟 ফর্ম সাবমিট হ্যান্ডলার (Login সফল হলে SweetAlert ও Redirect হবে)
+  const onSubmit = (data) => {
+    console.log("Login Data:", data);
+    signInUser(data.email, data.password)
+      .then((result) => {
+        console.log(result.user);
+
+        // 🌟 সফলভাবে লগইন হলে স্ক্রিনের মাঝে SweetAlert দেখাবে (Responsive)
+        Swal.fire({
+          icon: "success",
+          title: "Login Successful!",
+          text: "Welcome back to UniTransit Live",
+          showConfirmButton: false,
+          timer: 1500,
+          background: "#0f172a", // থিমের সাথে ম্যাচিং ডার্ক ব্যাকগ্রাউন্ড
+          color: "#fff",
+          iconColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md", // রেসপন্সিভ ক্লাস
+          },
+        });
+
+        // 🌟 ১.৫ সেকেন্ড পর হোম পেজে রিডাইরেক্ট
+        setTimeout(() => {
+          navigate("/");
+        }, 1500);
+      })
+      .catch((error) => {
+        console.log(error);
+        // লগইন ফেইল হলে এরর মেসেজ অ্যালার্ট দেখাবে
+        Swal.fire({
+          icon: "error",
+          title: "Login Failed",
+          text: error.message || "Invalid email or password!",
+          background: "#0f172a",
+          color: "#fff",
+          confirmButtonColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800",
+          },
+        });
+      });
+  };
+
+  // 🌟 ফরগট পাসওয়ার্ড হ্যান্ডলার লজিক
+  const handleForgetPassword = (e) => {
+    e.preventDefault();
+    const emailValue = getValues("email");
+
+    if (!emailValue) {
+      Swal.fire({
+        icon: "warning",
+        title: "ইমেইল প্রয়োজন",
+        text: "দয়া করে প্রথমে আপনার ইউনিভার্সিটি ইমেইলটি লিখুন!",
+        background: "#0f172a",
+        color: "#fff",
+        confirmButtonColor: "#3b82f6",
+      });
+      return;
+    }
+
+    forgetPassword(emailValue)
+      .then(() => {
+        Swal.fire({
+          icon: "success",
+          title: "লিঙ্ক পাঠানো হয়েছে",
+          text: "পাসওয়ার্ড রিসেট লিঙ্ক আপনার ইমেইলে পাঠানো হয়েছে!",
+          background: "#0f172a",
+          color: "#fff",
+          confirmButtonColor: "#3b82f6",
+        });
+      })
+      .catch((error) => {
+        console.log(error);
+      });
+  };
+
+  // 🌟 গুগল লগইন হ্যান্ডলার
+  const handleGoogleLogin = () => {
+    googleSignIn()
+      .then((result) => {
+        Swal.fire({
+          icon: "success",
+          title: "Login Successful!",
+          text: "Welcome to UniTransit Live via Google",
+          showConfirmButton: false,
+          timer: 1500,
+          background: "#0f172a",
+          color: "#fff",
+          iconColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md",
+          },
+        });
+        setTimeout(() => navigate("/"), 1500);
+      })
+      .catch((error) => {
+        console.error(error);
+      });
+  };
+
+  // 🌟 ফেসবুক লগইন হ্যান্ডলার
+  const handleFacebookLogin = () => {
+    facebookSignIn()
+      .then((result) => {
+        Swal.fire({
+          icon: "success",
+          title: "Login Successful!",
+          text: "Welcome to UniTransit Live via Facebook",
+          showConfirmButton: false,
+          timer: 1500,
+          background: "#0f172a",
+          color: "#fff",
+          iconColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md",
+          },
+        });
+        setTimeout(() => navigate("/"), 1500);
+      })
+      .catch((error) => {
+        console.error(error);
+      });
+  };
 
   return (
-    <main className="flex min-h-screen flex-col bg-surface text-on-surface">
-      <section className="flex flex-grow flex-col md:flex-row">
-        <div className="relative hidden items-center justify-center overflow-hidden bg-mesh p-8 md:flex md:w-1/2 md:p-12">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.1) 1px, transparent 0)",
-              backgroundSize: "40px 40px",
-            }}
-          ></div>
-          <div className="relative z-10 w-full max-w-lg">
-            <div className="mb-8">
-              <h1 className="mb-2 font-semibold text-on-primary">
-                Join the Network
+    <main className="flex min-h-screen bg-slate-950 text-white font-sans relative overflow-hidden selection:bg-blue-500/30">
+      {/* Background Futuristic Elements */}
+      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-blue-600/10 blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-indigo-600/10 blur-[120px] pointer-events-none"></div>
+
+      <section className="flex min-h-screen flex-grow items-stretch relative z-10">
+        {/* ─── LEFT PANEL (Large Devices) ─── */}
+        <div className="relative hidden items-center justify-center p-12 lg:flex lg:w-1/2 bg-slate-900/20 border-r border-slate-900/60 backdrop-blur-3xl">
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#0f172a_1px,transparent_1px),linear-gradient(to_bottom,#0f172a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-30"></div>
+
+          <div className="relative z-20 max-w-lg text-center space-y-8">
+            <div className="inline-flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-full text-white shadow-[0_0_50px_rgba(59,130,246,0.3)] animate-pulse"></div>
+
+            <div className="space-y-3">
+              <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+                UniTransit{" "}
+                <span className="text-blue-500 drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">
+                  Live
+                </span>
               </h1>
-              <p className="text-base text-primary-fixed">
-                The fastest way to navigate campus life. Real-time tracking,
-                optimized routes, and university-wide transit intelligence.
+              <p className="text-slate-400 text-base leading-relaxed max-w-md mx-auto">
+                ক্যাম্পাস কমিউনিটির জন্য ইন্টেলিজেন্ট রিয়েল-টাইম ট্র্যাকিং
+                সিস্টেম। নিখুঁত লাইভ লোকেশন ও এআই ইটিএ (ETA) এর মাধ্যমে আপনার
+                সময় বাঁচান।
               </p>
             </div>
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white/10 p-4 shadow-2xl backdrop-blur-md">
+
+            <div className="relative mt-6 overflow-hidden rounded-3xl border border-slate-800/80 bg-slate-950/40 p-3 shadow-2xl group">
+              <div className="absolute top-4 left-4 flex gap-1.5 z-30">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+              </div>
               <img
-                className="absolute inset-0 h-full w-full object-cover"
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBgHk4n5NKJFrocBRmH34x_VZ7PKUWZd9StRFT1-a6YRAYsC4jCVVe_d6iwZaSZDtpPN03_ja6qhHElpFQ9jLRoXb5AF6K89s7dV4VrIwVP_syIxjMIRTgLz-QhBWllfWjRTfdeajRQbLQpf9wPV4-KDpeGd65l65vTdk7os4lyEPEfgDuoX7q4nirUBbSt6iQ9agrc3YjH5f1D7EeslZiHrvLi2ACBLvI2Opx7N08Lo6qtZmGMm2ZGjljExyZMqtxpESBwvtVSjkoJ"
-                alt="University shuttle"
+                className="h-64 w-full object-cover rounded-2xl transition-transform duration-700 group-hover:scale-[1.03] opacity-80 group-hover:opacity-100"
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMxJUfCVwXHAxgbF0t5T5jkbrGAsQvts9vCj71CXfSOIaNWognp4-YaYtzATyyDes4VCGFU7a41OnrZ7RR7LM9sK-r8b3ZT7DB9ehXK9cSB4jZwrBdBb4ferL2XQ_emXoH2r2RyUnrLQyRiZQqgfu0ZodMvQmiQtMdDfY_q3jPzQxMgR1pam2YR2JJzm3FZ-2jjR2-1icTAO1ktXYue2xgVDkA4sxs6vECLkQh_a7wCR-HyBIZa-IP1EDOfw-LDzwtfMsj0bErY_8S"
+                alt="Campus shuttle map tracking mockup"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent"></div>
-              <div className="relative z-20 flex items-center gap-2 text-on-primary">
-                <span className="material-symbols-outlined text-4xl">
-                  directions_bus
-                </span>
-                <span className="text-xl font-semibold">UniTransit Live</span>
-              </div>
-            </div>
-            <div className="mt-8 grid grid-cols-2 gap-4">
-              <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-                <span className="material-symbols-outlined mb-2 text-on-primary">
-                  schedule
-                </span>
-                <p className="font-semibold text-on-primary">Real-time ETA</p>
-                <p className="text-sm text-primary-fixed">
-                  Second-by-second updates
-                </p>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-white/5 p-4">
-                <span className="material-symbols-outlined mb-2 text-on-primary">
-                  map
-                </span>
-                <p className="font-semibold text-on-primary">Live Routes</p>
-                <p className="text-sm text-primary-fixed">
-                  Complete campus coverage
-                </p>
-              </div>
             </div>
           </div>
         </div>
 
-        <section className="flex w-full items-center justify-center bg-surface p-6 md:w-1/2 md:p-12">
-          <div className="w-full max-w-md space-y-6">
-            <header className="space-y-2 text-center md:text-left">
-              <div className="mb-4 flex justify-center md:hidden">
-                <span className="text-xl font-bold text-primary">
-                  UniTransit Live
-                </span>
-              </div>
-              <h2 className="text-3xl font-semibold text-on-surface">
-                Create your account
+        {/* ─── RIGHT PANEL: FORM ─── */}
+        <div className="relative flex w-full items-center justify-center p-6 lg:w-1/2 lg:p-12">
+          <div className="absolute left-8 top-8 lg:hidden flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-blue-500 animate-ping"></span>
+            <span className="text-lg font-black tracking-wider text-white">
+              UniTransit <span className="text-blue-500">Live</span>
+            </span>
+          </div>
+
+          <div className="w-full max-w-[420px] bg-slate-900/30 border border-slate-800/60 rounded-3xl p-8 backdrop-blur-xl shadow-2xl space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="text-3xl font-black tracking-tight text-white">
+                স্বাগতম, পুনরায়!
               </h2>
-              <p className="text-secondary">
-                Sign up with your university credentials to start tracking.
+              <p className="text-sm text-slate-400 font-medium">
+                রিয়েল-টাইমে বাসের রুট ট্র্যাক করতে আপনার অ্যাকাউন্ট লগইন করুন।
               </p>
-            </header>
+            </div>
 
-            <form
-              className="space-y-4"
-              onSubmit={(event) => event.preventDefault()}
-            >
+            {/* handleSubmit যুক্ত করা ফর্ম */}
+            <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+              {/* University Email Box */}
               <div className="space-y-2">
                 <label
-                  className="block font-semibold text-on-surface-variant"
-                  htmlFor="full-name"
-                >
-                  Full Name
-                </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary">
-                    person
-                  </span>
-                  <input
-                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-10 pr-4 text-on-surface transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    id="full-name"
-                    placeholder="Enter your full name"
-                    type="text"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  className="block font-semibold text-on-surface-variant"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-400"
                   htmlFor="email"
                 >
                   University Email
                 </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary">
-                    mail
-                  </span>
+                <div className="relative group">
                   <input
-                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-10 pr-4 text-on-surface transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className={`w-full rounded-xl border bg-slate-950/50 py-3.5 pl-11 pr-4 text-sm text-white outline-none transition-all placeholder:text-slate-600 ${
+                      errors.email
+                        ? "border-rose-500/50 focus:border-rose-500"
+                        : "border-slate-800 focus:border-blue-500/60"
+                    }`}
                     id="email"
-                    placeholder="name@university.edu"
+                    placeholder="yourname@university.edu"
                     type="email"
+                    {...register("email", {
+                      required: "ইমেইল দেওয়া বাধ্যতামূলক",
+                      pattern: {
+                        value:
+                          /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/,
+                        message: "সঠিক ইউনিভার্সিটি ইমেইল ফরম্যাট ব্যবহার করুন",
+                      },
+                    })}
                   />
                 </div>
+                {errors.email && (
+                  <p className="text-xs text-rose-400 font-medium pl-1">
+                    {errors.email.message}
+                  </p>
+                )}
               </div>
 
+              {/* Password Box */}
               <div className="space-y-2">
-                <label
-                  className="block font-semibold text-on-surface-variant"
-                  htmlFor="student-id"
-                >
-                  Student ID
-                </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary">
-                    badge
-                  </span>
-                  <input
-                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-10 pr-4 text-on-surface transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    id="student-id"
-                    placeholder="ID Number"
-                    type="text"
-                  />
+                <div className="flex items-center justify-between">
+                  <label
+                    className="block text-xs font-bold uppercase tracking-wider text-slate-400"
+                    htmlFor="password"
+                  >
+                    Password
+                  </label>
+                  {/* 🌟 Forgot Password হ্যান্ডলার যুক্ত বাটন */}
+                  <button
+                    onClick={handleForgetPassword}
+                    className="text-xs font-bold text-blue-500/90 transition-all hover:text-blue-400 hover:underline bg-transparent border-none cursor-pointer"
+                    type="button"
+                  >
+                    Forgot Password?
+                  </button>
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <label
-                  className="block font-semibold text-on-surface-variant"
-                  htmlFor="password"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary">
-                    lock
-                  </span>
+                <div className="relative group">
                   <input
-                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-10 pr-12 text-on-surface transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className={`w-full rounded-xl border bg-slate-950/50 py-3.5 pl-11 pr-12 text-sm text-white outline-none transition-all placeholder:text-slate-600 ${
+                      errors.password
+                        ? "border-rose-500/50 focus:border-rose-500"
+                        : "border-slate-800 focus:border-blue-500/60"
+                    }`}
                     id="password"
                     placeholder="••••••••"
                     type={showPassword ? "text" : "password"}
+                    {...register("password", {
+                      required: "পাসওয়ার্ড দেওয়া বাধ্যতামূলক",
+                    })}
                   />
+
+                  {/* আইকন বাটন */}
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary transition-colors hover:text-primary"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-white flex items-center justify-center p-1 text-[22px]"
                   >
-                    <span className="material-symbols-outlined text-[20px]">
-                      {showPassword ? "visibility_off" : "visibility"}
-                    </span>
+                    {showPassword ? (
+                      <MdOutlineVisibilityOff />
+                    ) : (
+                      <MdOutlineVisibility />
+                    )}
                   </button>
                 </div>
+
+                {errors.password && (
+                  <p className="text-xs text-rose-400 font-medium pl-1 mt-1 leading-relaxed max-w-[380px]">
+                    {errors.password.message}
+                  </p>
+                )}
               </div>
 
-              <div className="flex items-start gap-2 py-2">
+              {/* Keep Me Signed In Options */}
+              <div className="flex items-center space-x-2.5 pt-1">
                 <input
-                  className="mt-1 h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary/20"
-                  id="terms"
+                  className="h-4 w-4 rounded-md border-slate-800 bg-slate-950 text-blue-600 focus:ring-blue-500/20 focus:ring-offset-0 cursor-pointer accent-blue-600"
+                  id="rememberMe"
                   type="checkbox"
-                  checked={agreed}
-                  onChange={() => setAgreed((value) => !value)}
+                  {...register("rememberMe")}
                 />
-                <label className="text-sm text-secondary" htmlFor="terms">
-                  I agree to the{" "}
-                  <a
-                    className="text-primary transition-all hover:underline"
-                    href="#"
-                  >
-                    Terms of Service
-                  </a>{" "}
-                  and{" "}
-                  <a
-                    className="text-primary transition-all hover:underline"
-                    href="#"
-                  >
-                    Privacy Policy
-                  </a>
-                  .
+                <label
+                  className="text-xs font-semibold text-slate-400 cursor-pointer select-none"
+                  htmlFor="rememberMe"
+                >
+                  Keep me signed in
                 </label>
               </div>
 
+              {/* Log In Button */}
               <button
-                className="w-full rounded-lg bg-primary py-4 font-semibold text-on-primary shadow-md transition-all duration-200 hover:bg-red-700 hover:shadow-lg active:scale-[0.98]"
+                className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]"
                 type="submit"
               >
-                Create Account
+                <span className="flex justify-between gap-3 items-center ">
+                  Log In <FaSignInAlt />
+                </span>
               </button>
             </form>
 
+            {/* High-Tech Divider */}
+            <div className="relative flex items-center py-2">
+              <div className="flex-grow border-t border-slate-900"></div>
+              <span className="mx-4 flex-shrink text-[10px] uppercase font-black tracking-[0.2em] text-slate-600">
+                OR INTERCONNECT
+              </span>
+              <div className="flex-grow border-t border-slate-900"></div>
+            </div>
+
+            {/* Google Login */}
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]"
+            >
+              <svg
+                aria-label="Google logo"
+                width="16"
+                height="16"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 512 512"
+              >
+                <g>
+                  <path d="m0 0H512V512H0" fill="#fff"></path>
+                  <path fill="#34a853" d="M153 292c30 82 118 95 171 60h62v48A192 192 0 0190 341"></path>
+                  <path fill="#4285f4" d="m386 400a140 175 0 0053-179H260v74h102q-7 37-38 57"></path>
+                  <path fill="#fbbc02" d="m90 341a208 200 0 010-171l63 49q-12 37 0 73"></path>
+                  <path fill="#ea4335" d="m153 219c22-69 116-109 179-50l55-54c-78-75-230-72-297 55"></path>
+                </g>
+              </svg>
+              Login with Google
+            </button>
+
+            {/* Facebook Login */}
+            <button
+              type="button"
+              onClick={handleFacebookLogin}
+              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]"
+            >
+              <svg
+                aria-label="Facebook logo"
+                width="16"
+                height="16"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 32 32"
+              >
+                <path
+                  fill="white"
+                  d="M8 12h5V8c0-6 4-7 11-6v5c-4 0-5 0-5 3v2h5l-1 6h-4v12h-6V18H8z"
+                ></path>
+              </svg>
+              Login with Facebook
+            </button>
+
+            {/* Redirection to Sign Up */}
             <div className="pt-2 text-center">
-              <p className="text-secondary">
-                Already have an account?
+              <p className="text-xs font-medium text-slate-500">
+                Don't have an account?
                 <Link
-                  className="ml-1 font-semibold text-primary transition-all hover:underline"
-                  to="/signin"
+                  className="ml-1.5 font-bold text-blue-500 transition-all hover:text-blue-400 hover:underline"
+                  to="/signup"
                 >
-                  Sign In
+                  Create an account
                 </Link>
               </p>
             </div>
-
-            <footer className="flex items-center justify-between border-t border-outline-variant pt-6 opacity-70">
-              <span className="text-sm text-secondary">
-                © 2024 UniTransit Live
-              </span>
-              <div className="flex gap-4">
-                <span className="material-symbols-outlined cursor-pointer text-[20px] text-secondary transition-colors hover:text-primary">
-                  help_outline
-                </span>
-                <span className="material-symbols-outlined cursor-pointer text-[20px] text-secondary transition-colors hover:text-primary">
-                  language
-                </span>
-              </div>
-            </footer>
           </div>
-        </section>
+        </div>
       </section>
     </main>
   );

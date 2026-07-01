@@ -1,16 +1,24 @@
 import { useState } from "react";
-import { Link } from "react-router";
-import { useForm } from "react-hook-form"; // 🌟 React Hook Form ইম্পোর্ট করা হয়েছে
+import { Link, useNavigate } from "react-router"; // 🌟 useNavigate ইম্পোর্ট করা হয়েছে
+import { useForm } from "react-hook-form"; 
 import { MdOutlineVisibility, MdOutlineVisibilityOff } from "react-icons/md";
 import { FaSignInAlt } from "react-icons/fa";
+import Swal from "sweetalert2"; // 🌟 SweetAlert2 ইম্পোর্ট করা হয়েছে
+import useAuth from "../../../Hooks/useAuth";
 
 const SignUp = () => {
   const [showPassword, setShowPassword] = useState(false);
+  const navigate = useNavigate(); // 🌟 রিডাইরেক্ট করার জন্য নেভিগেট হুক
+  const { registerUser,
+        googleSignIn,   // 🌟 অতিরিক্ত মেথড ১
+    facebookSignIn,
+        forgetPassword} = useAuth()
 
-  // 🌟 React Hook Form ইন্টিগ্রেশন
+  // React Hook Form ইন্টিগ্রেশন
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors },
   } = useForm({
     defaultValues: {
@@ -20,10 +28,147 @@ const SignUp = () => {
     },
   });
 
-  // 🌟 ফর্ম সাবমিট হ্যান্ডলার
+  // 🌟 ফর্ম সাবমিট হ্যান্ডলার (SweetAlert ও Redirect যুক্ত করা হয়েছে)
   const onSubmit = (data) => {
     console.log("Sign In Data:", data);
-    // এখানে আপনার অথেন্টিকেশন লজিক লিখবেন
+    registerUser(data.email, data.password).then(result =>{
+      console.log(result.user)
+
+      // 🌟 সফলভাবে সাইন আপ হলে স্ক্রিনের মাঝে SweetAlert দেখাবে (Responsive)
+      Swal.fire({
+        icon: "success",
+        title: "Registration Successful!",
+        text: "Welcome to UniTransit Live",
+        showConfirmButton: false,
+        timer: 1500,
+        background: "#0f172a", // আপনার থিমের সাথে ম্যাচিং ডার্ক ব্যাকগ্রাউন্ড
+        color: "#fff",
+        iconColor: "#3b82f6",
+        customClass: {
+          popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md" // রেসপন্সিভ ক্লাস
+        }
+      });
+
+      // 🌟 ১.৫ সেকেন্ড (১৫০০ মিলি-সেকেন্ড) পর হোম পেজে রিডাইরেক্ট
+      setTimeout(() => {
+        navigate("/");
+      }, 1500);
+
+    }).catch(error =>{
+      console.log(error)
+      // কোনো এরর হলে ইউজারকে অ্যালার্ট দেখাবে
+      Swal.fire({
+        icon: "error",
+        title: "Oops...",
+        text: error.message || "Something went wrong!",
+        background: "#0f172a",
+        color: "#fff",
+        confirmButtonColor: "#3b82f6",
+        customClass: {
+          popup: "rounded-3xl border border-slate-800"
+        }
+      });
+    })
+  };
+
+  // 🌟 গুগল সাইন-আপ হ্যান্ডলার
+  const handleGoogleSignUp = () => {
+    googleSignIn()
+      .then((result) => {
+        console.log("Google User:", result.user);
+        Swal.fire({
+          icon: "success",
+          title: "Registration Successful!",
+          text: "Welcome to UniTransit Live via Google",
+          showConfirmButton: false,
+          timer: 1500,
+          background: "#0f172a",
+          color: "#fff",
+          iconColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md"
+          }
+        });
+        setTimeout(() => navigate("/"), 1500);
+      })
+      .catch((error) => {
+        console.error(error);
+        Swal.fire({
+          icon: "error",
+          title: "Google Sign Up Failed",
+          text: error.message,
+          background: "#0f172a",
+          color: "#fff",
+          confirmButtonColor: "#3b82f6"
+        });
+      });
+  };
+
+  // 🌟 ফেসবুক সাইন-আপ হ্যান্ডলার
+  const handleFacebookSignUp = () => {
+    facebookSignIn()
+      .then((result) => {
+        console.log("Facebook User:", result.user);
+        Swal.fire({
+          icon: "success",
+          title: "Registration Successful!",
+          text: "Welcome to UniTransit Live via Facebook",
+          showConfirmButton: false,
+          timer: 1500,
+          background: "#0f172a",
+          color: "#fff",
+          iconColor: "#3b82f6",
+          customClass: {
+            popup: "rounded-3xl border border-slate-800 backdrop-blur-xl max-w-[90%] sm:max-w-md"
+          }
+        });
+        setTimeout(() => navigate("/"), 1500);
+      })
+      .catch((error) => {
+        console.error(error);
+        Swal.fire({
+          icon: "error",
+          title: "Facebook Sign Up Failed",
+          text: error.message,
+          background: "#0f172a",
+          color: "#fff",
+          confirmButtonColor: "#3b82f6"
+        });
+      });
+  };
+
+  // ফরগট পাসওয়ার্ড হ্যান্ডলার লজিক
+  const handleForgetPassword = (e) => {
+    e.preventDefault();
+    const emailValue = getValues("email"); 
+
+    if (!emailValue) {
+      // এখানেও সুন্দর এলার্ট ব্যবহার করতে পারেন
+      Swal.fire({
+        icon: "warning",
+        title: "ইমেইল প্রয়োজন",
+        text: "দয়া করে প্রথমে আপনার ইউনিভার্সিটি ইমেইলটি লিখুন!",
+        background: "#0f172a",
+        color: "#fff",
+        confirmButtonColor: "#3b82f6"
+      });
+      return;
+    }
+
+    forgetPassword(emailValue)
+      .then(() => {
+        Swal.fire({
+          icon: "success",
+          title: "লিঙ্ক পাঠানো হয়েছে",
+          text: "পাসওয়ার্ড রিসেট লিঙ্ক আপনার ইমেইলে পাঠানো হয়েছে!",
+          background: "#0f172a",
+          color: "#fff",
+          confirmButtonColor: "#3b82f6"
+        });
+      })
+      .catch((error) => {
+        console.log(error);
+      });
   };
 
   return (
@@ -38,7 +183,6 @@ const SignUp = () => {
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#0f172a_1px,transparent_1px),linear-gradient(to_bottom,#0f172a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-30"></div>
 
           <div className="relative z-20 max-w-lg text-center space-y-8">
-            {/* 🌟 directions_bus এর পরিবর্তে মডার্ন রুট/ম্যাপ ট্র্যাকিং আইকন */}
             <div className="inline-flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-full text-white shadow-[0_0_50px_rgba(59,130,246,0.3)] animate-pulse"></div>
 
             <div className="space-y-3">
@@ -80,16 +224,17 @@ const SignUp = () => {
           </div>
 
           <div className="w-full max-w-[420px] bg-slate-900/30 border border-slate-800/60 rounded-3xl p-8 backdrop-blur-xl shadow-2xl space-y-6">
-            <div className="space-y-1.5">
+         <div className="space-y-1.5">
+              {/* 🌟 নতুন অ্যাকাউন্ট তৈরির উপযোগী টেক্সট */}
               <h2 className="text-3xl font-black tracking-tight text-white">
-                স্বাগতম, পুনরায়!
+                নতুন অ্যাকাউন্ট তৈরি করুন
               </h2>
               <p className="text-sm text-slate-400 font-medium">
-                রিয়েল-টাইমে বাসের রুট ট্র্যাক করতে আপনার অ্যাকাউন্ট লগইন করুন।
+                UniTransit এ যোগ দিতে আপনার তথ্য দিয়ে রেজিস্ট্রেশন সম্পূর্ণ করুন।
               </p>
             </div>
 
-            {/* 🌟 handleSubmit যুক্ত করা ফর্ম */}
+            {/* handleSubmit যুক্ত করা ফর্ম */}
             <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
               {/* University Email Box */}
               <div className="space-y-2">
@@ -135,12 +280,13 @@ const SignUp = () => {
                   >
                     Password
                   </label>
-                  <a
-                    className="text-xs font-bold text-blue-500/90 transition-all hover:text-blue-400 hover:underline"
-                    href="#"
+                  <button
+                    onClick={handleForgetPassword}
+                    className="text-xs font-bold text-blue-500/90 transition-all hover:text-blue-400 hover:underline bg-transparent border-none cursor-pointer"
+                    type="button"
                   >
                     Forgot Password?
-                  </a>
+                  </button>
                 </div>
 
                 <div className="relative group">
@@ -155,13 +301,11 @@ const SignUp = () => {
                     type={showPassword ? "text" : "password"}
                     {...register("password", {
                       required: "পাসওয়ার্ড দেওয়া বাধ্যতামূলক",
-                      // 🌟 কমপক্ষে ৬ ক্যারেক্টার চেক
                       minLength: {
                         value: 6,
                         message:
                           "পাসওয়ার্ড অবশ্যই কমপক্ষে ৬ ক্যারেক্টারের হতে হবে",
                       },
-                      // 🌟 ছোট হাতের অক্ষর (lowercase) এবং স্পেশাল ক্যারেক্টার (@$!%*?&) চেক করার জন্য প্যাটার্ন
                       pattern: {
                         value: /^(?=.*[a-z])(?=.*[@$!%*?&])/,
                         message:
@@ -208,12 +352,12 @@ const SignUp = () => {
                 </label>
               </div>
 
-              {/* 🌟 Sign In Button (ফিক্সড ও রি-ডিজাইনড) */}
+              {/* Sign In Button */}
               <button
                 className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]"
                 type="submit"
               >
-                <span className="flex justify-between gap-3 items-center ">
+                <span className="flex  justify-between gap-3 items-center ">
                   Sign Up <FaSignInAlt />
                 </span>
                 <span className="material-symbols-outlined text-[18px] transition-transform duration-300 group-hover:translate-x-1"></span>
@@ -229,9 +373,9 @@ const SignUp = () => {
               <div className="flex-grow border-t border-slate-900"></div>
             </div>
 
-            {/* University SSO Button */}
             {/* Google */}
-            <button className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]">
+            <button onClick={handleGoogleSignUp}
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#BC0010] py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]">
               <svg
                 aria-label="Google logo"
                 width="16"
@@ -263,7 +407,8 @@ const SignUp = () => {
             </button>
 
             {/* Facebook */}
-            <button className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]">
+            <button onClick={handleFacebookSignUp}
+             className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3.5 font-bold text-sm uppercase tracking-wider text-white shadow-lg shadow-blue-500/10 transition-all duration-300 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.99]">
               <svg
                 aria-label="Facebook logo"
                 width="16"
@@ -282,7 +427,7 @@ const SignUp = () => {
             {/* Register redirection */}
             <div className="pt-2 text-center">
               <p className="text-xs font-medium text-slate-500">
-                Don&apos;t have an account?
+                Don't have an account?
                 <Link
                   className="ml-1.5 font-bold text-blue-500 transition-all hover:text-blue-400 hover:underline"
                   to="/login"
