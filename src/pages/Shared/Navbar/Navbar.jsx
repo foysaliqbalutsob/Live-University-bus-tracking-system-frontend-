@@ -6,9 +6,9 @@ import useAuth from "../../../Hooks/useAuth"; // 🌟 আপনার useAuth �
 
 const Navbar = () => {
   const [darkMode, setDarkMode] = useState(false);
-  
+
   // 🌟 AuthProvider থেকে user এবং logOut নিয়ে আসা হলো
-  const { user, logOut } = useAuth(); 
+  const { user, logOut } = useAuth();
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
@@ -28,14 +28,15 @@ const Navbar = () => {
 
   const navLinks = [
     { to: "/", label: "Live Map" },
-    { to: "/tracking", label: "Tracking Bus" },
+    { to: "/where-i-am", label: "Where I Am" },
+    { to: "/tracking", label: "Route" },
     { to: "/about", label: "About" },
+    { to: "/complain", label: "complain" },
   ];
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-white/60 shadow-sm backdrop-blur-xl transition-all duration-300 dark:bg-slate-950/80 dark:border-slate-900">
       <nav className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-4 md:px-8 lg:px-12">
-        
         {/* Left Side: Brand & Links */}
         <div className="flex items-center gap-4">
           <span className="text-xl font-extrabold tracking-tight text-blue-600 dark:text-blue-400">
@@ -60,7 +61,6 @@ const Navbar = () => {
 
         {/* Right Side: Actions (Theme, Profile/Auth) */}
         <div className="flex items-center gap-4">
-          
           {/* Theme Toggle */}
           <button
             type="button"
@@ -68,7 +68,11 @@ const Navbar = () => {
             className="flex items-center justify-center rounded-full border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-2 text-blue-600 dark:text-blue-400 transition-all hover:scale-105"
             aria-label="Toggle theme"
           >
-            {darkMode ? <CiLight className="text-lg" /> : <MdLightMode className="text-lg" />}
+            {darkMode ? (
+              <CiLight className="text-lg" />
+            ) : (
+              <MdLightMode className="text-lg" />
+            )}
           </button>
 
           {/* 🌟 Conditional Rendering based on User Login Status */}
@@ -78,14 +82,16 @@ const Navbar = () => {
               {/* Profile Section */}
               <div className="flex items-center gap-2 border-r border-slate-200 dark:border-slate-800 pr-3">
                 {user?.photoURL ? (
-                  <img 
-                    src={user.photoURL} 
-                    alt="profile" 
+                  <img
+                    src={user.photoURL}
+                    alt="profile"
                     className="h-8 w-8 rounded-full object-cover ring-2 ring-blue-500/20"
                   />
                 ) : (
                   <div className="h-8 w-8 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500 text-xs font-bold">
-                    {user?.displayName ? user.displayName.charAt(0).toUpperCase() : "U"}
+                    {user?.displayName
+                      ? user.displayName.charAt(0).toUpperCase()
+                      : "U"}
                   </div>
                 )}
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -134,22 +140,27 @@ const Navbar = () => {
             >
               {navLinks.map((link) => (
                 <li key={link.to}>
-                  <NavLink to={link.to} className="dark:text-slate-200 font-medium">
+                  <NavLink
+                    to={link.to}
+                    className="dark:text-slate-200 font-medium"
+                  >
                     {link.label}
                   </NavLink>
                 </li>
               ))}
-              
+
               {/* Mobile Profile & Sign Out/In */}
               <div className="border-t border-slate-100 dark:border-slate-800 mt-2 pt-2">
                 {user ? (
                   <div className="space-y-2 px-3 py-1">
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span>👤</span>
-                      <span className="truncate">{user?.displayName || user?.email}</span>
+                      <span className="truncate">
+                        {user?.displayName || user?.email}
+                      </span>
                     </div>
-                    <button 
-                      onClick={logOut} 
+                    <button
+                      onClick={logOut}
                       className="w-full text-left text-sm font-bold text-rose-500 block"
                     >
                       Sign Out
@@ -157,14 +168,27 @@ const Navbar = () => {
                   </div>
                 ) : (
                   <>
-                    <li><NavLink to="/login" className="dark:text-slate-200 font-medium">Sign In</NavLink></li>
-                    <li><NavLink to="/signup" className="dark:text-slate-200 font-medium">Sign Up</NavLink></li>
+                    <li>
+                      <NavLink
+                        to="/login"
+                        className="dark:text-slate-200 font-medium"
+                      >
+                        Sign In
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink
+                        to="/signup"
+                        className="dark:text-slate-200 font-medium"
+                      >
+                        Sign Up
+                      </NavLink>
+                    </li>
                   </>
                 )}
               </div>
             </ul>
           </div>
-
         </div>
       </nav>
     </header>
