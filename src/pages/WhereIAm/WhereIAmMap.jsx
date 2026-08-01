@@ -2,7 +2,6 @@ import React from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-// App icon used inside the custom marker
 import appIconImg from "../../../src/assets/app_icon.png";
 
 // Fix default marker asset paths (Leaflet)
@@ -12,7 +11,9 @@ delete L.Icon.Default.prototype._getIconUrl;
 const RecenterMap = ({ center }) => {
   const map = useMap();
   React.useEffect(() => {
-    if (center) map.flyTo(center, map.getZoom());
+    if (center && Array.isArray(center) && center[0] && center[1]) {
+      map.flyTo(center, map.getZoom(), { animate: true });
+    }
   }, [center, map]);
   return null;
 };

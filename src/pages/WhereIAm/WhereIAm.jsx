@@ -6,8 +6,6 @@ import WhereIAmPanel from "./WhereIAmPanel";
 // 📌 Socket Server Connection
 const SOCKET_SERVER_URL = "http://localhost:3000";
 
-// Map logic (recenter and marker rendering) moved to WhereIAmMap component
-
 const WhereIAm = () => {
   const [busData, setBusData] = useState(null);
   const [isLive, setIsLive] = useState(false);
@@ -19,7 +17,8 @@ const WhereIAm = () => {
   // 📌 Reverse Geocoding
   const fetchLocationName = async (lat, lng) => {
     if (
-      lastFetchedCoords.current.lat &&
+      lastFetchedCoords.current.lat !== null &&
+      lastFetchedCoords.current.lng !== null &&
       Math.abs(lastFetchedCoords.current.lat - lat) < 0.0001 &&
       Math.abs(lastFetchedCoords.current.lng - lng) < 0.0001
     ) {
@@ -33,7 +32,7 @@ const WhereIAm = () => {
       );
       const data = await response.json();
       if (data && data.display_name) {
-        const address = data.address;
+        const address = data.address || {};
         const name =
           address.amenity ||
           address.building ||
@@ -59,21 +58,33 @@ const WhereIAm = () => {
   useEffect(() => {
     const socket = io(SOCKET_SERVER_URL);
 
-    socket.on("bus-location", (data) => {
-      if (
-        data &&
-        typeof data.lat === "number" &&
-        typeof data.lng === "number"
-      ) {
-        setBusData(data);
-        setIsLive(true);
-        fetchLocationName(data.lat, data.lng);
+    socket.on("bus-location", (rawData) => {
+      if (rawData && rawData.lat !== undefined && rawData.lng !== undefined) {
+        // String to Float conversion guarantee
+        const parsedLat = parseFloat(rawData.lat);
+        const parsedLng = parseFloat(rawData.lng);
+        const parsedSpeed = parseFloat(rawData.speed || 0);
 
-        if (offlineTimerRef.current) clearTimeout(offlineTimerRef.current);
+        if (!isNaN(parsedLat) && !isNaN(parsedLng)) {
+          const cleanBusData = {
+            ...rawData,
+            lat: parsedLat,
+            lng: parsedLng,
+            speed: isNaN(parsedSpeed) ? 0 : parsedSpeed,
+          };
 
-        offlineTimerRef.current = setTimeout(() => {
-          setIsLive(false);
-        }, 5000);
+          setBusData(cleanBusData);
+          setIsLive(true);
+          fetchLocationName(parsedLat, parsedLng);
+
+          // Reset Offline Timer
+          if (offlineTimerRef.current) clearTimeout(offlineTimerRef.current);
+
+          // ২০ সেকেন্ড ডাটা না আসলে অফলাইন ফ্ল্যাগ করবে (ESP32 ডিলে সহ্য করার জন্য)
+          offlineTimerRef.current = setTimeout(() => {
+            setIsLive(false);
+          }, 20000);
+        }
       }
     });
 
@@ -117,7 +128,7 @@ const WhereIAm = () => {
       </div>
 
       <main className="grow relative flex overflow-hidden z-10 p-2 md:p-4 gap-4">
-        {/* Sidebar (moved to component) */}
+        {/* Sidebar */}
         <WhereIAmPanel
           busData={busData}
           isLive={isLive}
@@ -125,7 +136,7 @@ const WhereIAm = () => {
           isLoadingLocation={isLoadingLocation}
         />
 
-        {/* Map Container (moved to component) */}
+        {/* Map Container */}
         <WhereIAmMap
           currentPosition={currentPosition}
           isLive={isLive}

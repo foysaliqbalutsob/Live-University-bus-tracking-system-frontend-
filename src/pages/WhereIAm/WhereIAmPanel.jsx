@@ -1,5 +1,4 @@
 import React from "react";
-// App icon (kept same path as original file)
 import appIconImg from "../../../src/assets/app_icon.png";
 
 const WhereIAmPanel = ({ busData, isLive, locationName, isLoadingLocation }) => {
@@ -38,11 +37,15 @@ const WhereIAmPanel = ({ busData, isLive, locationName, isLoadingLocation }) => 
             <div className="space-y-2 text-xs text-slate-300">
               <div className="flex justify-between border-b border-white/5 pb-1.5">
                 <span className="text-slate-400">Latitude</span>
-                <span className="font-mono font-semibold text-slate-200">{busData ? busData.lat.toFixed(6) : "0.000000"}</span>
+                <span className="font-mono font-semibold text-slate-200">
+                  {busData && typeof busData.lat === 'number' ? busData.lat.toFixed(6) : "0.000000"}
+                </span>
               </div>
               <div className="flex justify-between border-b border-white/5 pb-1.5">
                 <span className="text-slate-400">Longitude</span>
-                <span className="font-mono font-semibold text-slate-200">{busData ? busData.lng.toFixed(6) : "0.000000"}</span>
+                <span className="font-mono font-semibold text-slate-200">
+                  {busData && typeof busData.lng === 'number' ? busData.lng.toFixed(6) : "0.000000"}
+                </span>
               </div>
               <div className="flex justify-between border-b border-white/5 pb-1.5">
                 <span className="text-slate-400">গতিবেগ (Speed)</span>
@@ -50,7 +53,9 @@ const WhereIAmPanel = ({ busData, isLive, locationName, isLoadingLocation }) => 
               </div>
               <div className="flex justify-between pt-1">
                 <span className="text-slate-400">সর্বশেষ আপডেট</span>
-                <span className="font-medium text-slate-300">{busData?.timestamp ? new Date(busData.timestamp).toLocaleTimeString() : "---"}</span>
+                <span className="font-medium text-slate-300">
+                  {busData?.timestamp ? new Date(busData.timestamp).toLocaleTimeString() : "---"}
+                </span>
               </div>
             </div>
           </div>
