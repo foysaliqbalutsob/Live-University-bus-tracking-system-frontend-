@@ -1,481 +1,1923 @@
-import React, { useState, useEffect } from "react";
-import { io } from "socket.io-client";
-import TripHistory from "../Shared/tripHistory/TripHistory";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-// Leaflet (map)
+import useAxiosSecure from "../../Hooks/useAxiosSecure";
+
 import {
   MapContainer,
-  Marker,
-  Popup,
   TileLayer,
   Polyline,
+  Marker,
+  Popup,
+  CircleMarker,
   Tooltip,
+  useMap,
 } from "react-leaflet";
+
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-// Chart.js
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  PointElement,
-  LineElement,
-  ArcElement,
-  Title,
-  Tooltip as ChartTooltip,
-  Legend,
-  Filler,
-} from "chart.js";
-import { Bar, Line, Pie } from "react-chartjs-2";
+// ============================================================
+// HSTU ROUTE STOPS
+// ============================================================
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  PointElement,
-  LineElement,
-  ArcElement,
-  Title,
-  ChartTooltip,
-  Legend,
-  Filler
-);
+const BASE_STOPS = [
+  {
+    id: 1,
+    name: "হাবিপ্রবি মেইন ক্যাম্পাস",
+    position: [25.6984, 88.6543],
+    baseEta: 0,
+  },
 
-// Map Icons
-const busIcon = L.divIcon({
-  html: `<div class="bg-gradient-to-tr from-cyan-500 to-blue-600 text-white p-2.5 rounded-full shadow-[0_0_25px_rgba(6,182,212,0.7)] border-2 border-cyan-300 text-xl flex items-center justify-center animate-pulse">🚌</div>`,
-  className: "custom-bus-icon",
-  iconSize: [46, 46],
-  iconAnchor: [23, 46],
-});
+  {
+    id: 2,
+    name: "গোপালগঞ্জ মোড়",
+    position: [25.6797, 88.6438],
+    baseEta: 5,
+  },
 
-const stopIcon = L.divIcon({
-  html: `<div class="w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-[0_0_12px_rgba(16,185,129,0.6)]"></div>`,
-  className: "custom-stop-icon",
-  iconSize: [14, 14],
-  iconAnchor: [7, 7],
-});
+  {
+    id: 3,
+    name: "চেহেলগাজী মাজার",
+    position: [25.6667, 88.6396],
+    baseEta: 10,
+  },
 
-// Component: Map Component
-const TrackingBusMap = ({ stops, busData, isGoingToBoroMath, isGpsOnline }) => (
-  <section className="lg:col-span-7 h-[70vh] w-full relative">
-    <div className="rounded-[32px] overflow-hidden border border-slate-800/80 bg-slate-950 h-full w-full shadow-2xl relative">
-      
-      {/* GPS Offline Overlay Notification */}
-      {!isGpsOnline && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[2000] bg-rose-900/90 text-rose-200 border border-rose-500 px-4 py-2 rounded-full text-xs font-bold shadow-2xl flex items-center gap-2 animate-bounce">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-          ⚠️ GPS ডিভাইস অফলাইন বা সিগন্যাল হারিয়েছে!
-        </div>
-      )}
+  {
+    id: 4,
+    name: "সরকারি কলেজ মোড়",
+    position: [25.6469, 88.6357],
+    baseEta: 15,
+  },
 
-      <MapContainer center={[25.655, 88.645]} zoom={13} scrollWheelZoom={false} className="h-full w-full z-10">
-        <TileLayer attribution="&copy; CartoDB" url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+  {
+    id: 5,
+    name: "দিনাজপুর বাস টার্মিনাল",
+    position: [25.6383, 88.6362],
+    baseEta: 18,
+  },
 
-        <Polyline
-          positions={stops.map((s) => s.position)}
-          pathOptions={{
-            color: isGoingToBoroMath ? "#22d3ee" : "#f43f5e",
-            weight: 5,
-            opacity: 0.8,
-          }}
-        />
+  {
+    id: 6,
+    name: "মহারাজা মোড়",
+    position: [25.6335, 88.6398],
+    baseEta: 21,
+  },
 
-        {stops.map((stop) => (
-          <Marker key={stop.id} position={stop.position} icon={stopIcon}>
-            <Tooltip permanent={true} direction="top" offset={[0, -10]} className="bg-slate-950/90 text-slate-100 font-bold border border-slate-800 rounded-lg shadow-md px-2 py-0.5 text-[10px]">
-              {stop.name}
-            </Tooltip>
-          </Marker>
-        ))}
+  {
+    id: 7,
+    name: "শাহী মসজিদ মোড়",
+    position: [25.6292, 88.6423],
+    baseEta: 24,
+  },
 
-        <Marker position={[busData.lat, busData.lng]} icon={busIcon}>
-          <Popup>
-            <div className="p-1 text-center font-bold text-slate-900 text-xs">
-              🚌 রানিং বাস ট্র্যাকার আইডি: {busData.busId} <br />
-              <span className="text-[11px] text-cyan-600">অবস্থা: {isGpsOnline ? "সক্রিয় (GPS ONLINE)" : "অফলাইন (GPS SEARCHING)"}</span>
-            </div>
-          </Popup>
-        </Marker>
-      </MapContainer>
-    </div>
-  </section>
-);
+  {
+    id: 8,
+    name: "শহীদ মিনার মোড়",
+    position: [25.6264, 88.6448],
+    baseEta: 26,
+  },
 
-// Component: Detail Panel Component
-const TrackingBusDetailPanel = ({
-  countdown,
-  busData,
-  cumulativeDelaySum,
-  activeAlarms,
-  stops,
-  currentBusIndex,
-  aiPredictions,
-  isGpsOnline,
-}) => (
-  <section className="lg:col-span-5 space-y-4 flex flex-col max-h-[70vh] overflow-y-auto pr-1 custom-scrollbar">
-    
-    {/* Realtime Status Badges */}
-    <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-4 grid grid-cols-4 gap-2 text-center shadow-lg">
-      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-900">
-        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">GPS স্ট্যাটাস</span>
-        <p className={`text-xs font-mono font-black mt-1 ${isGpsOnline ? "text-emerald-400" : "text-rose-500"}`}>
-          {isGpsOnline ? "🟢 ONLINE" : "🔴 OFFLINE"}
-        </p>
-      </div>
-      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-900">
-        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">পরবর্তী ETA</span>
-        <p className="text-xs font-mono font-black text-cyan-400 mt-1 animate-pulse">{countdown}</p>
-      </div>
-      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-900">
-        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">গতিবেগ</span>
-        <p className="text-xs font-mono font-black text-emerald-400 mt-1">{busData.speed} <span className="text-[8px] text-slate-500">KM/H</span></p>
-      </div>
-      <div className="bg-slate-950/60 p-2 rounded-xl border border-slate-900">
-        <span className="text-[8px] text-slate-400 font-bold uppercase tracking-wider block">AI বিলম্ব</span>
-        <p className="text-xs font-mono font-black text-rose-400 mt-1">+{cumulativeDelaySum} <span className="text-[8px] text-slate-500">মি</span></p>
-      </div>
-    </div>
+  {
+    id: 9,
+    name: "দিনাজপুর সদর হাসপাতাল মোড়",
+    position: [25.6235, 88.6468],
+    baseEta: 28,
+  },
 
-    {/* Traffic Congestion Alert Panel */}
-    <div className="bg-slate-900/40 border border-rose-500/20 rounded-3xl p-5 shadow-xl space-y-3">
-      <h4 className="text-xs font-black text-rose-400 flex items-center gap-2 uppercase tracking-widest">
-        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> জ্যাম ও বিলম্বের সম্ভাব্য কারণসমূহের অ্যালার্ট
-      </h4>
-      <div className="space-y-2 max-h-36 overflow-y-auto">
-        {activeAlarms.length === 0 ? (
-          <p className="text-xs text-slate-500 italic">আজকের রুটে কোনো ট্রাফিক কনজেশন ট্র্যাক করা যায়নি। রুট ক্লিয়ার।</p>
-        ) : (
-          activeAlarms.map((alarm, i) => (
-            <div key={i} className="bg-rose-500/5 border border-rose-500/10 rounded-xl p-3 text-xs flex flex-col gap-1">
-              <div className="flex justify-between font-black text-slate-200">
-                <span>📍 {alarm.stopName}</span>
-                <span className="text-rose-400">প্রায় {alarm.addedDelay} মিনিট লেট</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed"><strong>AI কারণ:</strong> {alarm.reason} ({alarm.status})। স্টুডেন্ট লোড: <span className="text-amber-400 font-bold">{alarm.studentLoad}</span>।</p>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-
-    {/* Route Tracking Progress Pipeline */}
-    <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-5 shadow-xl overflow-y-auto">
-      <h4 className="font-black text-xs text-slate-400 uppercase tracking-wider mb-4">📍 শাটল রুট প্রগ্রেস ও স্টপেজ ট্র্যাকিং</h4>
-      <div className="relative border-l border-slate-800 ml-3 space-y-3">
-        {stops.map((stop, index) => {
-          const isPassed = index <= currentBusIndex;
-          const isCurrent = index === currentBusIndex;
-          const aiMatch = aiPredictions.find((p) => p.stopId === stop.id);
-
-          return (
-            <div key={stop.id} className="relative pl-6">
-              <span className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full border border-slate-950 transition-all ${isCurrent ? "bg-cyan-400 ring-4 ring-cyan-500/20 scale-125" : isPassed ? "bg-emerald-500" : "bg-slate-800"}`} />
-              <div className={`p-2.5 rounded-xl border transition-all text-xs ${isCurrent ? "bg-cyan-500/5 border-cyan-500/20" : "bg-transparent border-transparent"}`}>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className={`font-black ${isCurrent ? "text-cyan-400" : "text-slate-200"}`}>{stop.name}</p>
-                    {aiMatch && aiMatch.addedDelay > 0 && (
-                      <p className="text-[10px] text-amber-400 mt-0.5">💡 জ্যাম: {aiMatch.jamIntensity}% ({aiMatch.status})</p>
-                    )}
-                  </div>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-slate-950 text-slate-400 rounded-md border border-slate-800">বেজ: {stop.baseEta}মি {aiMatch && aiMatch.addedDelay > 0 ? `(+${aiMatch.addedDelay}মি)` : ""}</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  </section>
-);
-
-// Component: Charts Component
-const TrackingBusCharts = ({ barChartData, lineChartData, pieChartData }) => (
-  <footer className="w-full p-4 lg:p-6 border-t border-slate-900 bg-slate-900/20 grid md:grid-cols-12 gap-6 items-center">
-    <div className="md:col-span-5 bg-slate-900/40 border border-slate-800 rounded-3xl p-5 shadow-xl h-64">
-      <h4 className="text-xs font-black text-slate-400 mb-4 uppercase tracking-wider">🛑 স্টপেজ ভিত্তিক জ্যাম সূচক (Bar Chart)</h4>
-      <div className="w-full h-48 relative">
-        <Bar data={barChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-      </div>
-    </div>
-
-    <div className="md:col-span-4 bg-slate-900/40 border border-slate-800 rounded-3xl p-5 shadow-xl h-64">
-      <h4 className="text-xs font-black text-slate-400 mb-4 uppercase tracking-wider">📈 সেগমেন্ট বিলম্ব প্রোফাইল (Line Wave)</h4>
-      <div className="w-full h-48 relative">
-        <Line data={lineChartData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-      </div>
-    </div>
-
-    <div className="md:col-span-3 bg-slate-900/40 border border-slate-800 rounded-3xl p-5 shadow-xl h-64 flex flex-col">
-      <h4 className="text-xs font-black text-slate-400 mb-2 uppercase tracking-wider">🍕 স্টুডেন্ট লোড ডিস্ট্রিবিউশন</h4>
-      <div className="flex-1 w-full relative flex items-center justify-center p-2">
-        <Pie data={pieChartData} options={{ responsive: true, maintainAspectRatio: false }} />
-      </div>
-    </div>
-  </footer>
-);
-
-const baseStops = [
-  { id: 1, name: "হাবিপ্রবি মেইন ক্যাম্পাস", position: [25.6984, 88.6543], baseEta: 0 },
-  { id: 2, name: "গোপালগঞ্জ মোড়", position: [25.6797, 88.6438], baseEta: 5 },
-  { id: 3, name: "চেহেলগাজী মাজার", position: [25.6667, 88.6396], baseEta: 10 },
-  { id: 4, name: "সরকারি কলেজ মোড়", position: [25.6469, 88.6357], baseEta: 15 },
-  { id: 5, name: "দিনাজপুর বাস টার্মিনাল", position: [25.6383, 88.6362], baseEta: 18 },
-  { id: 6, name: "মহারাজা মোড়", position: [25.6335, 88.6398], baseEta: 21 },
-  { id: 7, name: "শাহী মসজিদ মোড়", position: [25.6292, 88.6423], baseEta: 24 },
-  { id: 8, name: "শহীদ মিনার মোড়", position: [25.6264, 88.6448], baseEta: 26 },
-  { id: 9, name: "দিনাজপুর সদর হাসপাতাল মোড়", position: [25.6235, 88.6468], baseEta: 28 },
-  { id: 10, name: "গোর-এ-শহীদ বড় ময়দান", position: [25.6194, 88.6495], baseEta: 30 },
+  {
+    id: 10,
+    name: "গোর-এ-শহীদ বড় ময়দান",
+    position: [25.6194, 88.6495],
+    baseEta: 30,
+  },
 ];
 
-const BACKEND_URL = "http://localhost:3000";
-const getDistance = (pos1, pos2) =>
-  Math.sqrt(Math.pow(pos1[0] - pos2[0], 2) + Math.pow(pos1[1] - pos2[1], 2));
+// ============================================================
+// BUS COLORS
+// ============================================================
 
-// Main Page Component
-const TrackingBus = () => {
-  const [busData, setBusData] = useState({
-    busId: "bus-01",
-    lat: 25.6984,
-    lng: 88.6543,
-    speed: 0,
-    tripTime: "Normal",
-    direction: "up",
-  });
+const BUS_COLORS = [
+  "#22d3ee",
+  "#a78bfa",
+  "#34d399",
+  "#f59e0b",
+  "#f43f5e",
+  "#60a5fa",
+];
 
-  const [isGpsOnline, setIsGpsOnline] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(Date.now());
-  const [isGoingToBoroMath, setIsGoingToBoroMath] = useState(true);
-  const [countdown, setCountdown] = useState("00:00");
+// ============================================================
+// HELPERS
+// ============================================================
 
-  const daysArray = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const [selectedDay, setSelectedDay] = useState(daysArray[new Date().getDay()]);
-  const [aiPredictions, setAiPredictions] = useState([]);
-  const [cumulativeDelaySum, setCumulativeDelaySum] = useState(0);
+const getBusId = (bus) =>
+  bus?.busId || bus?._id || bus?.id;
 
-  const stops = isGoingToBoroMath ? [...baseStops] : [...baseStops].reverse();
+const getDistance = (a, b) => {
+  if (!a || !b) return Infinity;
 
-  // Socket & Live GPS Lock Logic
-  useEffect(() => {
-    const socket = io(BACKEND_URL);
+  const latDiff = a[0] - b[0];
+  const lngDiff = a[1] - b[1];
 
-    socket.on("bus-location", (payload) => {
-      setBusData(payload);
-      setIsGoingToBoroMath(payload.direction === "up");
-      setIsGpsOnline(true);
-      setLastUpdated(Date.now());
-    });
-
-    // Timeout Check: ২০ সেকেন্ডের বেশি ডাটা না পেলে অফলাইন ফ্ল্যাগ করবে
-    const timeoutChecker = setInterval(() => {
-      if (Date.now() - lastUpdated > 20000) {
-        setIsGpsOnline(false);
-      }
-    }, 5000);
-
-    return () => {
-      socket.disconnect();
-      clearInterval(timeoutChecker);
-    };
-  }, [lastUpdated]);
-
-  // Traffic Prediction API Fetching
-  useEffect(() => {
-    const fetchPredictiveAI = () => {
-      fetch(`${BACKEND_URL}/api/analytics/traffic-prediction?day=${selectedDay}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data && data.stopPredictions) {
-            setAiPredictions(data.stopPredictions);
-            const delayTotal = data.stopPredictions.reduce((acc, curr) => acc + curr.addedDelay, 0);
-            setCumulativeDelaySum(delayTotal);
-          }
-        })
-        .catch((err) => console.error("Traffic AI Analytics Error:", err));
-    };
-
-    fetchPredictiveAI();
-    const interval = setInterval(fetchPredictiveAI, 15000);
-    return () => clearInterval(interval);
-  }, [selectedDay]);
-
-  let currentBusIndex = 0;
-  let minDistance = Infinity;
-  stops.forEach((stop, idx) => {
-    const dist = getDistance([busData.lat, busData.lng], stop.position);
-    if (dist < minDistance) {
-      minDistance = dist;
-      currentBusIndex = idx;
-    }
-  });
-
-  const nextStop = currentBusIndex < stops.length - 1 ? stops[currentBusIndex + 1] : null;
-
-  useEffect(() => {
-    if (!nextStop) {
-      setCountdown("পৌঁছেছে");
-      return;
-    }
-    const currentStop = stops[currentBusIndex];
-    const aiMatch = aiPredictions.find((p) => p.stopId === nextStop.id);
-    const skewMinutes = aiMatch ? aiMatch.addedDelay : 0;
-
-    const baseDelta = Math.max(1, Math.abs(nextStop.baseEta - currentStop.baseEta));
-    let secondsClock = (baseDelta + skewMinutes) * 60;
-
-    const pipelineTicker = setInterval(() => {
-      if (secondsClock <= 0) {
-        setCountdown("00:00");
-        clearInterval(pipelineTicker);
-      } else {
-        secondsClock--;
-        const m = Math.floor(secondsClock / 60);
-        const s = secondsClock % 60;
-        setCountdown(`${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`);
-      }
-    }, 1000);
-
-    return () => clearInterval(pipelineTicker);
-  }, [currentBusIndex, aiPredictions, isGoingToBoroMath]);
-
-  const activeAlarms = aiPredictions.filter((p) => p.addedDelay > 0);
-  const stopLabels = stops.map((s) => s.name.split(" ")[0]);
-
-  const barChartData = {
-    labels: stopLabels,
-    datasets: [
-      {
-        label: "জ্যামের তীব্রতা সূচক (%)",
-        data: stops.map((s) => {
-          const p = aiPredictions.find((x) => x.stopId === s.id);
-          return p ? p.jamIntensity : 10;
-        }),
-        backgroundColor: "rgba(244, 63, 94, 0.6)",
-        borderColor: "rgba(244, 63, 94, 1)",
-        borderWidth: 1.5,
-        borderRadius: 6,
-      },
-    ],
-  };
-
-  const lineChartData = {
-    labels: stopLabels,
-    datasets: [
-      {
-        fill: true,
-        label: "AI সংযোজিত অতিরিক্ত বিলম্ব (মিনিট)",
-        data: stops.map((s) => {
-          const p = aiPredictions.find((x) => x.stopId === s.id);
-          return p ? p.addedDelay : 0;
-        }),
-        borderColor: "#06b6d4",
-        backgroundColor: "rgba(6, 182, 212, 0.1)",
-        tension: 0.4,
-      },
-    ],
-  };
-
-  const pieChartData = {
-    labels: ["অত্যধিক ভিড় (Peak)", "মাঝারি চাপ", "স্বাভাবিক প্রবাহ"],
-    datasets: [
-      {
-        data: [
-          aiPredictions.filter((x) => x.studentLoad === "অত্যধিক ভিড় (Peak Load)").length || 2,
-          aiPredictions.filter((x) => x.studentLoad === "মাঝারি (Moderate)").length || 3,
-          aiPredictions.filter((x) => x.studentLoad === "স্বাভাবিক (Normal)").length || 5,
-        ],
-        backgroundColor: ["rgba(239, 68, 68, 0.7)", "rgba(245, 158, 11, 0.7)", "rgba(16, 185, 129, 0.7)"],
-        borderWidth: 0,
-      },
-    ],
-  };
-
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col overflow-x-hidden">
-      <header className="sticky top-0 z-[5000] bg-slate-900/90 backdrop-blur-xl border-b border-slate-800/80 px-6 py-4 flex flex-wrap justify-between items-center gap-4 shadow-2xl">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-tr from-cyan-500 to-blue-600 text-white p-2.5 rounded-xl text-xl shadow-[0_0_15px_rgba(6,182,212,0.4)]">
-            ⚡
-          </div>
-          <div>
-            <h1 className="text-lg font-black text-white tracking-tight flex items-center gap-2">
-              HSTU AI Transit-Vision Dashboard
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${isGpsOnline ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : "bg-rose-500/10 text-rose-400 border-rose-500/30"}`}>
-                {isGpsOnline ? "● GPS LIVE" : "○ GPS OFFLINE"}
-              </span>
-            </h1>
-            <p className="text-[11px] text-slate-400 font-semibold tracking-wider">
-              রিয়েল-টাইম রুট ট্র্যাকিং ও ট্রাফিক এনালিটিক্স সিস্টেম
-            </p>
-          </div>
-        </div>
-
-        <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 items-center">
-          <div className="relative flex bg-slate-950 rounded-lg p-0.5 w-56 h-8 overflow-hidden mr-4">
-            <button
-              onClick={() => setIsGoingToBoroMath(true)}
-              className={`flex-1 text-[11px] font-black z-10 transition-all rounded-md ${isGoingToBoroMath ? "bg-cyan-600 text-white" : "text-slate-400"}`}
-            >
-              Up Trip (শহরের দিকে)
-            </button>
-            <button
-              onClick={() => setIsGoingToBoroMath(false)}
-              className={`flex-1 text-[11px] font-black z-10 transition-all rounded-md ${!isGoingToBoroMath ? "bg-rose-600 text-white" : "text-slate-400"}`}
-            >
-              Down Trip (ক্যাম্পাস)
-            </button>
-          </div>
-
-          <div className="flex h-8 gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
-            {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"].map((d) => (
-              <button
-                key={d}
-                onClick={() => setSelectedDay(d)}
-                className={`px-2 py-0.5 text-[10px] font-black rounded-md transition-all ${selectedDay === d ? "bg-slate-700 text-cyan-400" : "text-slate-500 hover:text-slate-300"}`}
-              >
-                {d.substring(0, 3)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      <main className="p-4 lg:p-6 grid lg:grid-cols-12 gap-6 items-start">
-        <TrackingBusDetailPanel
-          countdown={countdown}
-          busData={busData}
-          cumulativeDelaySum={cumulativeDelaySum}
-          activeAlarms={activeAlarms}
-          stops={stops}
-          currentBusIndex={currentBusIndex}
-          aiPredictions={aiPredictions}
-          isGpsOnline={isGpsOnline}
-        />
-        <TrackingBusMap
-          stops={stops}
-          busData={busData}
-          isGoingToBoroMath={isGoingToBoroMath}
-          isGpsOnline={isGpsOnline}
-        />
-      </main>
-
-      <TrackingBusCharts
-        barChartData={barChartData}
-        lineChartData={lineChartData}
-        pieChartData={pieChartData}
-      />
-
-      <div>
-        <TripHistory></TripHistory>
-
-        
-      </div>
-    </div>
-    
+  return Math.sqrt(
+    latDiff * latDiff +
+      lngDiff * lngDiff
   );
 };
 
-export default TrackingBus;
+const formatTime = (date) => {
+  if (!date) return "--:--";
+
+  const d = new Date(date);
+
+  if (Number.isNaN(d.getTime())) {
+    return "--:--";
+  }
+
+  return d.toLocaleTimeString("en-BD", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const formatDateTime = (date) => {
+  if (!date) return "--";
+
+  const d = new Date(date);
+
+  if (Number.isNaN(d.getTime())) {
+    return "--";
+  }
+
+  return d.toLocaleString("en-BD", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+};
+
+const minutesAgo = (date) => {
+  if (!date) return null;
+
+  const timestamp =
+    new Date(date).getTime();
+
+  if (Number.isNaN(timestamp)) {
+    return null;
+  }
+
+  const diff = Math.max(
+    0,
+    Date.now() - timestamp
+  );
+
+  return Math.floor(
+    diff / 60000
+  );
+};
+
+const formatDuration = (ms) => {
+  if (!ms || ms < 0) {
+    return "0 min";
+  }
+
+  const totalMinutes =
+    Math.floor(ms / 60000);
+
+  const hours =
+    Math.floor(totalMinutes / 60);
+
+  const minutes =
+    totalMinutes % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+
+  return `${minutes}m`;
+};
+
+// ============================================================
+// DISTANCE BETWEEN GPS POINTS
+// Haversine
+// ============================================================
+
+const haversineDistance = (
+  lat1,
+  lon1,
+  lat2,
+  lon2
+) => {
+  const R = 6371;
+
+  const dLat =
+    ((lat2 - lat1) * Math.PI) / 180;
+
+  const dLon =
+    ((lon2 - lon1) * Math.PI) / 180;
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(
+      (lat1 * Math.PI) / 180
+    ) *
+      Math.cos(
+        (lat2 * Math.PI) / 180
+      ) *
+      Math.sin(dLon / 2) ** 2;
+
+  return (
+    R *
+    2 *
+    Math.atan2(
+      Math.sqrt(a),
+      Math.sqrt(1 - a)
+    )
+  );
+};
+
+// ============================================================
+// MAP FIT BOUNDS
+// ============================================================
+
+const FitHistoryBounds = ({
+  histories,
+}) => {
+  const map = useMap();
+
+  useEffect(() => {
+    const points = [];
+
+    histories.forEach((history) => {
+      history.forEach((item) => {
+        const lat = Number(item.lat);
+        const lng = Number(item.lng);
+
+        if (
+          Number.isFinite(lat) &&
+          Number.isFinite(lng)
+        ) {
+          points.push([lat, lng]);
+        }
+      });
+    });
+
+    if (points.length > 1) {
+      map.fitBounds(points, {
+        padding: [40, 40],
+      });
+    }
+  }, [histories, map]);
+
+  return null;
+};
+
+// ============================================================
+// BUS MARKER
+// ============================================================
+
+const createBusIcon = (
+  busId,
+  color
+) => {
+  return L.divIcon({
+    className: "",
+    html: `
+      <div
+        style="
+          width:48px;
+          height:48px;
+          border-radius:50%;
+          background:#020617;
+          border:3px solid ${color};
+          box-shadow:0 0 20px ${color};
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          color:white;
+          font-size:20px;
+        "
+      >
+        🚌
+      </div>
+
+      <div
+        style="
+          margin-top:3px;
+          background:#020617;
+          border:1px solid ${color};
+          color:white;
+          padding:3px 7px;
+          border-radius:6px;
+          font-size:9px;
+          font-weight:800;
+          white-space:nowrap;
+          text-align:center;
+        "
+      >
+        ${busId}
+      </div>
+    `,
+
+    iconSize: [80, 70],
+    iconAnchor: [40, 35],
+  });
+};
+
+// ============================================================
+// HISTORY ANALYSIS
+// ============================================================
+
+const analyzeHistory = (
+  history
+) => {
+  if (!history || history.length === 0) {
+    return {
+      points: 0,
+      distance: 0,
+      avgSpeed: 0,
+      maxSpeed: 0,
+      duration: 0,
+      firstTime: null,
+      lastTime: null,
+    };
+  }
+
+  const sorted = [...history].sort(
+    (a, b) =>
+      new Date(a.timestamp) -
+      new Date(b.timestamp)
+  );
+
+  let distance = 0;
+
+  const speeds = [];
+
+  for (
+    let i = 1;
+    i < sorted.length;
+    i++
+  ) {
+    const previous = sorted[i - 1];
+    const current = sorted[i];
+
+    const lat1 = Number(previous.lat);
+    const lng1 = Number(previous.lng);
+
+    const lat2 = Number(current.lat);
+    const lng2 = Number(current.lng);
+
+    if (
+      Number.isFinite(lat1) &&
+      Number.isFinite(lng1) &&
+      Number.isFinite(lat2) &&
+      Number.isFinite(lng2)
+    ) {
+      distance += haversineDistance(
+        lat1,
+        lng1,
+        lat2,
+        lng2
+      );
+    }
+  }
+
+  sorted.forEach((item) => {
+    const speed = Number(
+      item.speed || 0
+    );
+
+    if (Number.isFinite(speed)) {
+      speeds.push(speed);
+    }
+  });
+
+  const firstTime =
+    sorted[0]?.timestamp;
+
+  const lastTime =
+    sorted[sorted.length - 1]
+      ?.timestamp;
+
+  const avgSpeed =
+    speeds.length > 0
+      ? speeds.reduce(
+          (sum, speed) =>
+            sum + speed,
+          0
+        ) / speeds.length
+      : 0;
+
+  const maxSpeed =
+    speeds.length > 0
+      ? Math.max(...speeds)
+      : 0;
+
+  const duration =
+    firstTime && lastTime
+      ? new Date(lastTime).getTime() -
+        new Date(firstTime).getTime()
+      : 0;
+
+  return {
+    points: sorted.length,
+
+    distance,
+
+    avgSpeed,
+
+    maxSpeed,
+
+    duration,
+
+    firstTime,
+
+    lastTime,
+  };
+};
+
+// ============================================================
+// STOP ANALYSIS
+// ============================================================
+
+const analyzeStops = (
+  history,
+  bus
+) => {
+  const sorted = [...history].sort(
+    (a, b) =>
+      new Date(a.timestamp) -
+      new Date(b.timestamp)
+  );
+
+  const direction =
+    bus?.direction || "up";
+
+  const stops =
+    direction === "down"
+      ? [...BASE_STOPS].reverse()
+      : [...BASE_STOPS];
+
+  return stops.map((stop) => {
+    // --------------------------------------------------------
+    // Backend already gives currentStopId/currentStopName
+    // --------------------------------------------------------
+
+    const stopHistory =
+      sorted.filter(
+        (item) =>
+          Number(
+            item.currentStopId
+          ) === stop.id
+      );
+
+    const latest =
+      stopHistory[
+        stopHistory.length - 1
+      ];
+
+    // --------------------------------------------------------
+    // If backend currentStopId is unavailable,
+    // calculate using GPS distance
+    // --------------------------------------------------------
+
+    let nearestHistory =
+      latest || null;
+
+    if (!nearestHistory) {
+      let minDistance =
+        Infinity;
+
+      sorted.forEach((item) => {
+        const distance =
+          getDistance(
+            [
+              Number(item.lat),
+              Number(item.lng),
+            ],
+            stop.position
+          );
+
+        // Roughly 150m
+        if (
+          distance < 0.0015 &&
+          distance < minDistance
+        ) {
+          minDistance = distance;
+          nearestHistory = item;
+        }
+      });
+    }
+
+    if (!nearestHistory) {
+      return {
+        ...stop,
+        status: "not-visited",
+        lastVisit: null,
+        leftAgo: null,
+      };
+    }
+
+    const latestTimestamp =
+      new Date(
+        sorted[
+          sorted.length - 1
+        ]?.timestamp
+      ).getTime();
+
+    const stopTimestamp =
+      new Date(
+        nearestHistory.timestamp
+      ).getTime();
+
+    // --------------------------------------------------------
+    // Current stop?
+    // --------------------------------------------------------
+
+    const isCurrent =
+      latest?.currentStopId ===
+      stop.id;
+
+    // --------------------------------------------------------
+    // How long ago?
+    // --------------------------------------------------------
+
+    const elapsed =
+      Math.max(
+        0,
+        latestTimestamp -
+          stopTimestamp
+      );
+
+    const elapsedMinutes =
+      Math.floor(
+        elapsed / 60000
+      );
+
+    return {
+      ...stop,
+
+      status: isCurrent
+        ? "current"
+        : "visited",
+
+      lastVisit:
+        nearestHistory.timestamp,
+
+      leftAgo:
+        isCurrent
+          ? 0
+          : elapsedMinutes,
+    };
+  });
+};
+
+// ============================================================
+// STOP STATUS UI
+// ============================================================
+
+const StopStatus = ({
+  stop,
+}) => {
+  if (
+    stop.status ===
+    "current"
+  ) {
+    return (
+      <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1 text-[10px] font-black text-cyan-300">
+        🚌 CURRENT
+      </span>
+    );
+  }
+
+  if (
+    stop.status ===
+    "visited"
+  ) {
+    return (
+      <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-black text-emerald-300">
+        ✓ VISITED
+      </span>
+    );
+  }
+
+  return (
+    <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-black text-slate-500">
+      NOT VISITED
+    </span>
+  );
+};
+
+// ============================================================
+// MAIN COMPONENT
+// ============================================================
+
+const TripHistory = () => {
+  const axiosSecure =
+    useAxiosSecure();
+
+  // ==========================================================
+  // STATE
+  // ==========================================================
+
+  const [buses, setBuses] =
+    useState([]);
+
+  const [selectedBuses, setSelectedBuses] =
+    useState([]);
+
+  const [histories, setHistories] =
+    useState({});
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [historyLoading, setHistoryLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [lastRefresh, setLastRefresh] =
+    useState(new Date());
+
+  // ==========================================================
+  // FETCH BUSES
+  // ==========================================================
+
+  const fetchBuses =
+    useCallback(async () => {
+      try {
+        const response =
+          await axiosSecure.get(
+            "/api/bus/locations"
+          );
+
+        const data =
+          Array.isArray(
+            response.data
+          )
+            ? response.data
+            : [];
+
+        const active =
+          data.filter(
+            (bus) =>
+              bus.active === true ||
+              bus.online === true
+          );
+
+        setBuses(active);
+
+        // Select all active buses initially
+        setSelectedBuses(
+          (previous) => {
+            if (
+              previous.length > 0
+            ) {
+              return previous.filter(
+                (id) =>
+                  active.some(
+                    (bus) =>
+                      getBusId(bus) ===
+                      id
+                  )
+              );
+            }
+
+            return active.map(
+              getBusId
+            );
+          }
+        );
+
+        return active;
+      } catch (err) {
+        console.error(
+          "Bus fetch error:",
+          err
+        );
+
+        setError(
+          "Active bus list load করা যায়নি।"
+        );
+
+        return [];
+      }
+    }, [axiosSecure]);
+
+  // ==========================================================
+  // FETCH HISTORY FOR ONE BUS
+  // ==========================================================
+
+  const fetchBusHistory =
+    useCallback(
+      async (busId) => {
+        try {
+          const response =
+            await axiosSecure.get(
+              `/api/bus/${busId}/history`,
+              {
+                params: {
+                  limit: 1000,
+                },
+              }
+            );
+
+          const result =
+            response.data;
+
+          let history = [];
+
+          if (
+            Array.isArray(result)
+          ) {
+            history = result;
+          } else if (
+            Array.isArray(
+              result?.data
+            )
+          ) {
+            history =
+              result.data;
+          }
+
+          return {
+            busId,
+            history,
+          };
+        } catch (err) {
+          console.error(
+            `History error ${busId}:`,
+            err
+          );
+
+          return {
+            busId,
+            history: [],
+          };
+        }
+      },
+      [axiosSecure]
+    );
+
+  // ==========================================================
+  // FETCH ALL SELECTED BUS HISTORIES
+  // ==========================================================
+
+  const fetchHistories =
+    useCallback(
+      async (busIds) => {
+        if (
+          !busIds ||
+          busIds.length === 0
+        ) {
+          setHistories({});
+          return;
+        }
+
+        try {
+          setHistoryLoading(true);
+
+          const results =
+            await Promise.all(
+              busIds.map(
+                fetchBusHistory
+              )
+            );
+
+          const next = {};
+
+          results.forEach(
+            ({
+              busId,
+              history,
+            }) => {
+              next[busId] =
+                history;
+            }
+          );
+
+          setHistories(next);
+
+          setLastRefresh(
+            new Date()
+          );
+        } catch (err) {
+          console.error(
+            "History loading error:",
+            err
+          );
+        } finally {
+          setHistoryLoading(false);
+        }
+      },
+      [fetchBusHistory]
+    );
+
+  // ==========================================================
+  // INITIAL LOAD
+  // ==========================================================
+
+  useEffect(() => {
+    let mounted = true;
+
+    const load = async () => {
+      setLoading(true);
+
+      const active =
+        await fetchBuses();
+
+      if (!mounted) return;
+
+      const ids =
+        active.map(getBusId);
+
+      await fetchHistories(ids);
+
+      if (mounted) {
+        setLoading(false);
+      }
+    };
+
+    load();
+
+    return () => {
+      mounted = false;
+    };
+  }, [
+    fetchBuses,
+    fetchHistories,
+  ]);
+
+  // ==========================================================
+  // AUTO REFRESH
+  // ==========================================================
+
+  useEffect(() => {
+    const interval =
+      setInterval(async () => {
+        const active =
+          await fetchBuses();
+
+        const ids =
+          active
+            .map(getBusId)
+            .filter((id) =>
+              selectedBuses.includes(id)
+            );
+
+        await fetchHistories(ids);
+      }, 30000);
+
+    return () =>
+      clearInterval(interval);
+  }, [
+    fetchBuses,
+    fetchHistories,
+    selectedBuses,
+  ]);
+
+  // ==========================================================
+  // BUS TOGGLE
+  // ==========================================================
+
+  const toggleBus = (
+    busId
+  ) => {
+    setSelectedBuses(
+      (previous) => {
+        if (
+          previous.includes(busId)
+        ) {
+          return previous.filter(
+            (id) => id !== busId
+          );
+        }
+
+        return [
+          ...previous,
+          busId,
+        ];
+      }
+    );
+  };
+
+  // ==========================================================
+  // SELECT ALL
+  // ==========================================================
+
+  const selectAll = () => {
+    setSelectedBuses(
+      buses.map(getBusId)
+    );
+  };
+
+  // ==========================================================
+  // CLEAR ALL
+  // ==========================================================
+
+  const clearAll = () => {
+    setSelectedBuses([]);
+  };
+
+  // ==========================================================
+  // SELECTED BUS OBJECTS
+  // ==========================================================
+
+  const selectedBusObjects =
+    useMemo(() => {
+      return buses.filter(
+        (bus) =>
+          selectedBuses.includes(
+            getBusId(bus)
+          )
+      );
+    }, [
+      buses,
+      selectedBuses,
+    ]);
+
+  // ==========================================================
+  // ANALYSIS
+  // ==========================================================
+
+  const analysis =
+    useMemo(() => {
+      const result = {};
+
+      selectedBusObjects.forEach(
+        (bus) => {
+          const id =
+            getBusId(bus);
+
+          result[id] =
+            analyzeHistory(
+              histories[id] || []
+            );
+        }
+      );
+
+      return result;
+    }, [
+      selectedBusObjects,
+      histories,
+    ]);
+
+  // ==========================================================
+  // MAP HISTORIES
+  // ==========================================================
+
+  const mapHistories =
+    useMemo(() => {
+      return selectedBusObjects.map(
+        (bus) =>
+          histories[
+            getBusId(bus)
+          ] || []
+      );
+    }, [
+      selectedBusObjects,
+      histories,
+    ]);
+
+  // ==========================================================
+  // STOP ANALYSIS
+  // ==========================================================
+
+  const stopAnalysis =
+    useMemo(() => {
+      const result = {};
+
+      selectedBusObjects.forEach(
+        (bus) => {
+          const id =
+            getBusId(bus);
+
+          result[id] =
+            analyzeStops(
+              histories[id] || [],
+              bus
+            );
+        }
+      );
+
+      return result;
+    }, [
+      selectedBusObjects,
+      histories,
+    ]);
+
+  // ==========================================================
+  // LOADING
+  // ==========================================================
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[500px] items-center justify-center bg-slate-950">
+        <div className="text-center">
+          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-cyan-400" />
+
+          <p className="text-sm font-bold text-slate-400">
+            Bus history loading...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
+  return (
+    <div className="min-h-screen w-full space-y-6 bg-slate-950 p-4 text-slate-100 lg:p-6">
+
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/20 bg-cyan-500/10 text-2xl">
+              🗺️
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-black text-white">
+                Bus Trip History
+              </h1>
+
+              <p className="text-xs text-slate-500">
+                Historical route, stop analysis & bus trajectory
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-2">
+            <p className="text-[9px] uppercase tracking-wider text-slate-500">
+              Last refresh
+            </p>
+
+            <p className="text-xs font-bold text-cyan-400">
+              {formatTime(
+                lastRefresh
+              )}
+            </p>
+          </div>
+
+          <button
+            onClick={async () => {
+              const active =
+                await fetchBuses();
+
+              await fetchHistories(
+                active
+                  .map(getBusId)
+                  .filter((id) =>
+                    selectedBuses.includes(
+                      id
+                    )
+                  )
+              );
+            }}
+            className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs font-black text-cyan-300 transition hover:bg-cyan-500/20"
+          >
+            🔄 Refresh
+          </button>
+
+        </div>
+      </div>
+
+      {/* =====================================================
+          ERROR
+      ===================================================== */}
+
+      {error && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
+          ⚠️ {error}
+        </div>
+      )}
+
+      {/* =====================================================
+          BUS TOGGLE PANEL
+      ===================================================== */}
+
+      <section className="rounded-3xl border border-slate-800 bg-slate-900/50 p-5 shadow-xl">
+
+        <div className="mb-4 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+
+          <div>
+            <h2 className="text-sm font-black text-white">
+              🚌 Active Buses
+            </h2>
+
+            <p className="mt-1 text-[11px] text-slate-500">
+              একাধিক bus থাকলে toggle করে trajectory দেখতে পারবে
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+
+            <button
+              onClick={selectAll}
+              className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-black text-emerald-300"
+            >
+              SELECT ALL
+            </button>
+
+            <button
+              onClick={clearAll}
+              className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-[10px] font-black text-rose-300"
+            >
+              CLEAR
+            </button>
+
+          </div>
+        </div>
+
+        {buses.length === 0 ? (
+          <div className="rounded-2xl border border-slate-800 bg-slate-950 p-6 text-center">
+            <p className="text-sm font-bold text-slate-500">
+              বর্তমানে কোনো active bus পাওয়া যায়নি।
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
+            {buses.map(
+              (bus, index) => {
+                const busId =
+                  getBusId(bus);
+
+                const selected =
+                  selectedBuses.includes(
+                    busId
+                  );
+
+                const color =
+                  BUS_COLORS[
+                    index %
+                      BUS_COLORS.length
+                  ];
+
+                return (
+                  <button
+                    key={busId}
+                    onClick={() =>
+                      toggleBus(
+                        busId
+                      )
+                    }
+                    className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+                      selected
+                        ? "border-cyan-500/40 bg-cyan-500/10"
+                        : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
+                    }`}
+                  >
+
+                    <div className="flex items-center gap-3">
+
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{
+                          backgroundColor:
+                            color,
+                        }}
+                      />
+
+                      <div>
+                        <p className="text-sm font-black text-white">
+                          {busId}
+                        </p>
+
+                        <p className="text-[10px] text-slate-500">
+                          {bus.name ||
+                            `HSTU ${busId}`}
+                        </p>
+                      </div>
+
+                    </div>
+
+                    <div
+                      className={`h-5 w-5 rounded-md border ${
+                        selected
+                          ? "border-cyan-400 bg-cyan-400"
+                          : "border-slate-700 bg-slate-900"
+                      }`}
+                    >
+                      {selected && (
+                        <span className="flex h-full items-center justify-center text-[11px] font-black text-slate-950">
+                          ✓
+                        </span>
+                      )}
+                    </div>
+
+                  </button>
+                );
+              }
+            )}
+
+          </div>
+        )}
+
+      </section>
+
+      {/* =====================================================
+          ANALYTICS CARDS
+      ===================================================== */}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">
+            Active Buses
+          </p>
+
+          <p className="mt-2 text-2xl font-black text-cyan-400">
+            {buses.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">
+            Selected
+          </p>
+
+          <p className="mt-2 text-2xl font-black text-violet-400">
+            {selectedBuses.length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">
+            History Points
+          </p>
+
+          <p className="mt-2 text-2xl font-black text-emerald-400">
+            {Object.values(
+              histories
+            ).reduce(
+              (sum, arr) =>
+                sum + arr.length,
+              0
+            )}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-slate-500">
+            Route
+          </p>
+
+          <p className="mt-2 text-2xl font-black text-amber-400">
+            10
+            <span className="ml-1 text-xs">
+              Stops
+            </span>
+          </p>
+        </div>
+
+      </div>
+
+      {/* =====================================================
+          MAP
+      ===================================================== */}
+
+      <section className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/40 shadow-2xl">
+
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-800 p-5 md:flex-row md:items-center">
+
+          <div>
+            <h2 className="text-sm font-black text-white">
+              📍 Historical Bus Trajectory
+            </h2>
+
+            <p className="mt-1 text-[10px] text-slate-500">
+              নির্বাচিত bus-এর complete recorded GPS trajectory
+            </p>
+          </div>
+
+          {historyLoading && (
+            <div className="flex items-center gap-2 text-[10px] font-bold text-cyan-400">
+              <span className="h-2 w-2 animate-ping rounded-full bg-cyan-400" />
+              Updating history...
+            </div>
+          )}
+
+        </div>
+
+        <div className="h-[620px] w-full">
+
+          <MapContainer
+            center={[
+              25.655,
+              88.645,
+            ]}
+            zoom={12}
+            scrollWheelZoom={true}
+            className="h-full w-full"
+          >
+
+            <TileLayer
+              attribution="&copy; OpenStreetMap contributors"
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+
+            <FitHistoryBounds
+              histories={
+                mapHistories
+              }
+            />
+
+            {/* BASE ROUTE */}
+
+            <Polyline
+              positions={BASE_STOPS.map(
+                (stop) =>
+                  stop.position
+              )}
+              pathOptions={{
+                color:
+                  "#475569",
+                weight: 4,
+                opacity: 0.5,
+                dashArray: "8 8",
+              }}
+            />
+
+            {/* STOPS */}
+
+            {BASE_STOPS.map(
+              (stop) => (
+                <CircleMarker
+                  key={stop.id}
+                  center={
+                    stop.position
+                  }
+                  radius={6}
+                  pathOptions={{
+                    color:
+                      "#10b981",
+                    fillColor:
+                      "#10b981",
+                    fillOpacity: 1,
+                    weight: 2,
+                  }}
+                >
+                  <Tooltip
+                    direction="top"
+                  >
+                    <strong>
+                      {stop.id}.{" "}
+                      {stop.name}
+                    </strong>
+                  </Tooltip>
+                </CircleMarker>
+              )
+            )}
+
+            {/* BUS HISTORIES */}
+
+            {selectedBusObjects.map(
+              (bus, index) => {
+                const busId =
+                  getBusId(bus);
+
+                const history =
+                  histories[
+                    busId
+                  ] || [];
+
+                const color =
+                  BUS_COLORS[
+                    index %
+                      BUS_COLORS.length
+                  ];
+
+                const sorted =
+                  [...history].sort(
+                    (a, b) =>
+                      new Date(
+                        a.timestamp
+                      ) -
+                      new Date(
+                        b.timestamp
+                      )
+                  );
+
+                const trajectory =
+                  sorted
+                    .map(
+                      (item) => [
+                        Number(
+                          item.lat
+                        ),
+                        Number(
+                          item.lng
+                        ),
+                      ]
+                    )
+                    .filter(
+                      (point) =>
+                        Number.isFinite(
+                          point[0]
+                        ) &&
+                        Number.isFinite(
+                          point[1]
+                        )
+                    );
+
+                const latest =
+                  sorted[
+                    sorted.length - 1
+                  ];
+
+                return (
+                  <React.Fragment
+                    key={busId}
+                  >
+
+                    {trajectory.length >
+                      1 && (
+                      <Polyline
+                        positions={
+                          trajectory
+                        }
+                        pathOptions={{
+                          color,
+                          weight: 7,
+                          opacity: 0.9,
+                        }}
+                      />
+                    )}
+
+                    {latest && (
+                      <Marker
+                        position={[
+                          Number(
+                            latest.lat
+                          ),
+                          Number(
+                            latest.lng
+                          ),
+                        ]}
+                        icon={createBusIcon(
+                          busId,
+                          color
+                        )}
+                      >
+                        <Popup>
+                          <div className="text-xs">
+                            <strong>
+                              {busId}
+                            </strong>
+
+                            <br />
+
+                            Speed:{" "}
+                            {Number(
+                              latest.speed ||
+                                0
+                            ).toFixed(
+                              1
+                            )}{" "}
+                            km/h
+
+                            <br />
+
+                            Stop:{" "}
+                            {latest.currentStopName ||
+                              "রুটে"}
+
+                            <br />
+
+                            Time:{" "}
+                            {formatDateTime(
+                              latest.timestamp
+                            )}
+                          </div>
+                        </Popup>
+                      </Marker>
+                    )}
+
+                  </React.Fragment>
+                );
+              }
+            )}
+
+          </MapContainer>
+
+        </div>
+
+      </section>
+
+      {/* =====================================================
+          BUS ANALYSIS
+      ===================================================== */}
+
+      <section className="grid gap-5 lg:grid-cols-2">
+
+        {selectedBusObjects.map(
+          (bus, index) => {
+            const busId =
+              getBusId(bus);
+
+            const data =
+              analysis[busId] || {};
+
+            const color =
+              BUS_COLORS[
+                index %
+                  BUS_COLORS.length
+              ];
+
+            return (
+              <div
+                key={busId}
+                className="rounded-3xl border border-slate-800 bg-slate-900/40 p-5 shadow-xl"
+              >
+
+                <div className="mb-5 flex items-center justify-between">
+
+                  <div className="flex items-center gap-3">
+
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{
+                        backgroundColor:
+                          color,
+                      }}
+                    />
+
+                    <div>
+                      <h3 className="font-black text-white">
+                        {busId}
+                      </h3>
+
+                      <p className="text-[10px] text-slate-500">
+                        Historical analysis
+                      </p>
+                    </div>
+
+                  </div>
+
+                  <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[10px] font-black text-cyan-300">
+                    {bus.direction ===
+                    "down"
+                      ? "DOWN"
+                      : "UP"}
+                  </span>
+
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4">
+                    <p className="text-[9px] uppercase text-slate-500">
+                      Distance
+                    </p>
+
+                    <p className="mt-1 text-xl font-black text-cyan-400">
+                      {Number(
+                        data.distance ||
+                          0
+                      ).toFixed(2)}
+
+                      <span className="ml-1 text-xs text-slate-500">
+                        km
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4">
+                    <p className="text-[9px] uppercase text-slate-500">
+                      Avg Speed
+                    </p>
+
+                    <p className="mt-1 text-xl font-black text-emerald-400">
+                      {Number(
+                        data.avgSpeed ||
+                          0
+                      ).toFixed(1)}
+
+                      <span className="ml-1 text-xs text-slate-500">
+                        km/h
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4">
+                    <p className="text-[9px] uppercase text-slate-500">
+                      Max Speed
+                    </p>
+
+                    <p className="mt-1 text-xl font-black text-amber-400">
+                      {Number(
+                        data.maxSpeed ||
+                          0
+                      ).toFixed(1)}
+
+                      <span className="ml-1 text-xs text-slate-500">
+                        km/h
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4">
+                    <p className="text-[9px] uppercase text-slate-500">
+                      GPS Points
+                    </p>
+
+                    <p className="mt-1 text-xl font-black text-violet-400">
+                      {data.points ||
+                        0}
+                    </p>
+                  </div>
+
+                </div>
+
+                <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-500">
+                      Started
+                    </span>
+
+                    <span className="font-bold text-slate-300">
+                      {formatDateTime(
+                        data.firstTime
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex justify-between text-xs">
+                    <span className="text-slate-500">
+                      Last record
+                    </span>
+
+                    <span className="font-bold text-slate-300">
+                      {formatDateTime(
+                        data.lastTime
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex justify-between text-xs">
+                    <span className="text-slate-500">
+                      Recorded duration
+                    </span>
+
+                    <span className="font-bold text-cyan-400">
+                      {formatDuration(
+                        data.duration
+                      )}
+                    </span>
+                  </div>
+
+                </div>
+
+              </div>
+            );
+          }
+        )}
+
+      </section>
+
+      {/* =====================================================
+          STOP GRAPH / TIMELINE
+      ===================================================== */}
+
+      <section className="rounded-3xl border border-slate-800 bg-slate-900/40 p-5 shadow-xl">
+
+        <div className="mb-6">
+
+          <h2 className="text-sm font-black text-white">
+            🚏 Stop-by-Stop History
+          </h2>
+
+          <p className="mt-1 text-[10px] text-slate-500">
+            প্রতিটি bus কোন stop-এ আছে এবং সর্বশেষ কখন stop-টি ছেড়েছে
+          </p>
+
+        </div>
+
+        {selectedBusObjects.length ===
+        0 ? (
+          <div className="rounded-2xl border border-slate-800 bg-slate-950 p-8 text-center">
+            <p className="text-sm font-bold text-slate-500">
+              উপরের Bus toggle থেকে অন্তত একটি bus select করো।
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+
+            {selectedBusObjects.map(
+              (bus, busIndex) => {
+                const busId =
+                  getBusId(bus);
+
+                const stops =
+                  stopAnalysis[
+                    busId
+                  ] || [];
+
+                const color =
+                  BUS_COLORS[
+                    busIndex %
+                      BUS_COLORS.length
+                  ];
+
+                return (
+                  <div
+                    key={busId}
+                    className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5"
+                  >
+
+                    {/* BUS HEADER */}
+
+                    <div className="mb-6 flex items-center justify-between">
+
+                      <div className="flex items-center gap-3">
+
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{
+                            backgroundColor:
+                              color,
+                          }}
+                        />
+
+                        <div>
+                          <h3 className="font-black text-white">
+                            {busId}
+                          </h3>
+
+                          <p className="text-[10px] text-slate-500">
+                            {bus.direction ===
+                            "down"
+                              ? "গোর-এ-শহীদ → ক্যাম্পাস"
+                              : "ক্যাম্পাস → গোর-এ-শহীদ"}
+                          </p>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                    {/* TIMELINE */}
+
+                    <div className="relative overflow-x-auto pb-4">
+
+                      <div className="absolute left-5 right-5 top-[38px] h-1 bg-slate-800" />
+
+                      <div className="relative grid min-w-[1000px] grid-cols-10 gap-3">
+
+                        {stops.map(
+                          (
+                            stop,
+                            index
+                          ) => {
+
+                            const isCurrent =
+                              stop.status ===
+                              "current";
+
+                            const isVisited =
+                              stop.status ===
+                              "visited";
+
+                            return (
+                              <div
+                                key={
+                                  stop.id
+                                }
+                                className="relative"
+                              >
+
+                                {/* STOP DOT */}
+
+                                <div className="relative z-10 flex justify-center">
+
+                                  <div
+                                    className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-[10px] font-black ${
+                                      isCurrent
+                                        ? "border-cyan-400 bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.6)]"
+                                        : isVisited
+                                          ? "border-emerald-400 bg-emerald-500 text-slate-950"
+                                          : "border-slate-700 bg-slate-900 text-slate-500"
+                                    }`}
+                                  >
+                                    {isVisited ||
+                                    isCurrent
+                                      ? "✓"
+                                      : stop.id}
+                                  </div>
+
+                                </div>
+
+                                {/* STOP INFO */}
+
+                                <div className="mt-4 text-center">
+
+                                  <p
+                                    className={`text-[10px] font-black ${
+                                      isCurrent
+                                        ? "text-cyan-300"
+                                        : isVisited
+                                          ? "text-emerald-300"
+                                          : "text-slate-500"
+                                    }`}
+                                  >
+                                    {stop.name}
+                                  </p>
+
+                                  <p className="mt-2 text-[9px] text-slate-600">
+                                    ETA:{" "}
+                                    {
+                                      stop.baseEta
+                                    }{" "}
+                                    min
+                                  </p>
+
+                                  {isCurrent && (
+                                    <div className="mt-2 rounded-lg border border-cyan-500/20 bg-cyan-500/10 px-2 py-1.5">
+                                      <p className="text-[9px] font-black text-cyan-300">
+                                        🚌 BUS HERE
+                                      </p>
+
+                                      <p className="mt-0.5 text-[9px] text-cyan-400">
+                                        এখন এই stop-এ
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {isVisited &&
+                                    !isCurrent && (
+                                      <div className="mt-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1.5">
+
+                                        <p className="text-[9px] font-bold text-emerald-300">
+                                          ✓ LEFT
+                                        </p>
+
+                                        <p className="mt-0.5 text-[9px] text-emerald-400">
+                                          {stop.leftAgo ===
+                                          0
+                                            ? "এইমাত্র"
+                                            : `${stop.leftAgo} min ago`}
+                                        </p>
+
+                                        <p className="mt-0.5 text-[8px] text-slate-500">
+                                          {formatTime(
+                                            stop.lastVisit
+                                          )}
+                                        </p>
+
+                                      </div>
+                                    )}
+
+                                  {!isVisited &&
+                                    !isCurrent && (
+                                      <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5">
+
+                                        <p className="text-[9px] text-slate-600">
+                                          এখনও আসেনি
+                                        </p>
+
+                                      </div>
+                                    )}
+
+                                </div>
+
+                              </div>
+                            );
+                          }
+                        )}
+
+                      </div>
+
+                    </div>
+
+                  </div>
+                );
+              }
+            )}
+
+          </div>
+        )}
+
+      </section>
+
+    </div>
+  );
+};
+
+export default TripHistory;

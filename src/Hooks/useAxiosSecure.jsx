@@ -1,17 +1,12 @@
-import axios from 'axios';
-import React from 'react';
-
-
+import axios from "axios";
 
 const axiosSecure = axios.create({
-  baseURL: "http://localhost:3000",
-  timeout: 5000,
-  headers: { "X-Custom-Header": "foobar" },
+  baseURL: import.meta.env.VITE_BACKEND_URL || "http://localhost:3000",
+  timeout: 10000,
 });
 
-
 const useAxiosSecure = () => {
-    return axiosSecure;
+  return axiosSecure;
 };
 
 export default useAxiosSecure;

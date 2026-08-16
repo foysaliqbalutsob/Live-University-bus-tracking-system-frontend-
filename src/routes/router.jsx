@@ -7,6 +7,8 @@ import WhereIAm from "../pages/WhereIAm/WhereIAm";
 import Login from "../pages/Home/Login/Login";
 import SignUp from "../pages/Home/Signin/SignUp";
 import Complaint from "../pages/Complaint/Complain";
+import BusHost from "../pages/Shared/BusHost/BushHost";
+import TrackBus from "../pages/trackBusBygraph/TrackMyBus";
 
 export const router = createBrowserRouter([
   {
@@ -44,6 +46,16 @@ export const router = createBrowserRouter([
         path: "signup",
         Component: SignUp,
       },
+      {
+        path: "host-bus",
+        Component: BusHost,
+      },
+      {
+  path: "/track",
+  element: <TrackBus />,
+},
+
+
     ],
   },
 ]);
